@@ -28,5 +28,14 @@ vendor/
 *.swp
 *.swo
 
+# Docker & Local Overrides
+docker-compose.override.yml
+
+# Logs & Dumps
+*.log
+logs/
+*.sql.gz
+*.dump
+
 # OS metadata
 .DS_Store

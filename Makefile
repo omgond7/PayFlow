@@ -24,10 +24,10 @@ proto-gen:
 	@echo "TODO: proto-gen"
 
 docker-up:
-	@echo "TODO: docker-up"
+	docker compose -f deployments/docker-compose.yml up -d
 
 docker-down:
-	@echo "TODO: docker-down"
+	docker compose -f deployments/docker-compose.yml down -v
 
 migrate-up:
 	@echo "TODO: migrate-up"
