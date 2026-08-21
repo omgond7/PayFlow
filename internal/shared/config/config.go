@@ -56,6 +56,41 @@ type Config struct {
 	Jaeger   JaegerConfig
 }
 
+// Validate verifies that all essential configuration values are present.
+func (c *Config) Validate() error {
+	if c == nil {
+		return fmt.Errorf("config is nil")
+	}
+	if c.Server.GRPCPort == "" {
+		return fmt.Errorf("server.grpc_port is required")
+	}
+	if c.Server.HTTPPort == "" {
+		return fmt.Errorf("server.http_port is required")
+	}
+	if c.Postgres.Host == "" {
+		return fmt.Errorf("postgres.host is required")
+	}
+	if c.Postgres.Port == "" {
+		return fmt.Errorf("postgres.port is required")
+	}
+	if c.Postgres.User == "" {
+		return fmt.Errorf("postgres.user is required")
+	}
+	if c.Postgres.DBName == "" {
+		return fmt.Errorf("postgres.dbname is required")
+	}
+	if c.Redis.Addr == "" {
+		return fmt.Errorf("redis.addr is required")
+	}
+	if len(c.Kafka.Brokers) == 0 {
+		return fmt.Errorf("kafka.brokers is required")
+	}
+	if c.Jaeger.Endpoint == "" {
+		return fmt.Errorf("jaeger.endpoint is required")
+	}
+	return nil
+}
+
 // envOrDefault looks up an environment variable with a prefix fallback hierarchy.
 func envOrDefault(prefix, key, fallback string) string {
 	if prefix != "" {

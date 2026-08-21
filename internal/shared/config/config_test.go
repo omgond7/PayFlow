@@ -37,6 +37,10 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.Jaeger.Endpoint != "localhost:4317" {
 		t.Errorf("expected default Jaeger Endpoint localhost:4317, got %s", cfg.Jaeger.Endpoint)
 	}
+
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("expected default config to pass validation, got: %v", err)
+	}
 }
 
 func TestEnvOverride(t *testing.T) {
@@ -58,6 +62,9 @@ func TestEnvOverride(t *testing.T) {
 	}
 	if cfg.Redis.DB != 2 {
 		t.Errorf("expected Redis DB 2, got %d", cfg.Redis.DB)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("expected overridden config to pass validation, got: %v", err)
 	}
 }
 
@@ -90,5 +97,24 @@ func TestEdgeCases(t *testing.T) {
 	}
 	if len(cfg.Kafka.Brokers) != 1 || cfg.Kafka.Brokers[0] != "localhost:9092" {
 		t.Errorf("expected fallback Kafka Brokers [localhost:9092], got %v", cfg.Kafka.Brokers)
+	}
+}
+
+func TestValidateErrors(t *testing.T) {
+	var nilConfig *Config
+	if err := nilConfig.Validate(); err == nil {
+		t.Error("expected error on nil config validate")
+	}
+
+	cfg := Load("PAYFLOW")
+	cfg.Postgres.Host = ""
+	if err := cfg.Validate(); err == nil {
+		t.Error("expected error when Postgres.Host is empty")
+	}
+
+	cfg = Load("PAYFLOW")
+	cfg.Kafka.Brokers = []string{}
+	if err := cfg.Validate(); err == nil {
+		t.Error("expected error when Kafka.Brokers is empty")
 	}
 }

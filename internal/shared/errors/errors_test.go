@@ -26,11 +26,6 @@ func TestUnwrapAndErrorsIs(t *testing.T) {
 		t.Errorf("expected errors.Is(testErr, io.EOF) to be true")
 	}
 
-	// Test re-exported Is helper
-	if !Is(testErr, io.EOF) {
-		t.Errorf("expected Is(testErr, io.EOF) to be true")
-	}
-
 	// Verify formatted string with wrapped error
 	expected := "[INTERNAL_ERROR] x: EOF"
 	if testErr.Error() != expected {
@@ -145,11 +140,11 @@ func TestNilAppError(t *testing.T) {
 	}
 }
 
-func TestAsHelper(t *testing.T) {
+func TestStdlibAsCompatibility(t *testing.T) {
 	baseErr := NotFound("not found")
 	var target *AppError
-	if !As(baseErr, &target) {
-		t.Fatalf("expected As to succeed")
+	if !stderrors.As(baseErr, &target) {
+		t.Fatalf("expected stderrors.As to succeed on AppError")
 	}
 	if target.Code != CodeNotFound {
 		t.Errorf("expected code %s, got %s", CodeNotFound, target.Code)

@@ -21,9 +21,9 @@ const (
 
 // AppError is the standard domain error struct used across all PayFlow microservices.
 type AppError struct {
-	Code    Code  `json:"code"`
-	Message string `json:"message"`
-	Err     error  `json:"-"`
+	Code    Code
+	Message string
+	Err     error
 }
 
 // Error formats the error message including the domain code.
@@ -101,19 +101,6 @@ func GetCode(err error) Code {
 		return appErr.Code
 	}
 	return CodeInternal
-}
-
-// Re-exports of standard library functions for ergonomics when importing this package
-// so consumers don't need to import both standard errors and shared/errors.
-
-// Is re-exports stderrors.Is.
-func Is(err, target error) bool {
-	return stderrors.Is(err, target)
-}
-
-// As re-exports stderrors.As.
-func As(err error, target any) bool {
-	return stderrors.As(err, target)
 }
 
 // Shortcut constructors
