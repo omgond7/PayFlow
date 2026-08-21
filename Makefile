@@ -3,7 +3,7 @@
 all: build
 
 build:
-	@echo "TODO: build"
+	go build ./...
 
 test-unit:
 	@echo "TODO: test-unit"

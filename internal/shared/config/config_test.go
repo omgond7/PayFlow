@@ -1,25 +1,10 @@
 package config
 
 import (
-	"os"
 	"testing"
 )
 
 func TestDefaultConfig(t *testing.T) {
-	// Clear any relevant env vars
-	envVars := []string{
-		"PAYFLOW_GRPC_PORT", "PAYFLOW_HTTP_PORT",
-		"PAYFLOW_POSTGRES_HOST", "PAYFLOW_POSTGRES_PORT", "PAYFLOW_POSTGRES_USER",
-		"PAYFLOW_POSTGRES_PASSWORD", "PAYFLOW_POSTGRES_DB", "PAYFLOW_POSTGRES_SSLMODE",
-		"PAYFLOW_REDIS_ADDR", "PAYFLOW_REDIS_PASSWORD", "PAYFLOW_REDIS_DB",
-		"PAYFLOW_KAFKA_BROKERS", "PAYFLOW_KAFKA_GROUP_ID",
-		"PAYFLOW_JAEGER_ENDPOINT",
-		"GRPC_PORT", "HTTP_PORT",
-	}
-	for _, env := range envVars {
-		os.Unsetenv(env)
-	}
-
 	cfg := Load("PAYFLOW")
 
 	// Verify defaults
@@ -55,17 +40,10 @@ func TestDefaultConfig(t *testing.T) {
 }
 
 func TestEnvOverride(t *testing.T) {
-	os.Setenv("PAYFLOW_GRPC_PORT", "9999")
-	defer os.Unsetenv("PAYFLOW_GRPC_PORT")
-
-	os.Setenv("PAYFLOW_POSTGRES_DB", "payflow_prod")
-	defer os.Unsetenv("PAYFLOW_POSTGRES_DB")
-
-	os.Setenv("PAYFLOW_KAFKA_BROKERS", "kafka1:9092, kafka2:9092")
-	defer os.Unsetenv("PAYFLOW_KAFKA_BROKERS")
-
-	os.Setenv("PAYFLOW_REDIS_DB", "2")
-	defer os.Unsetenv("PAYFLOW_REDIS_DB")
+	t.Setenv("PAYFLOW_GRPC_PORT", "9999")
+	t.Setenv("PAYFLOW_POSTGRES_DB", "payflow_prod")
+	t.Setenv("PAYFLOW_KAFKA_BROKERS", "kafka1:9092, kafka2:9092")
+	t.Setenv("PAYFLOW_REDIS_DB", "2")
 
 	cfg := Load("PAYFLOW")
 
@@ -84,23 +62,26 @@ func TestEnvOverride(t *testing.T) {
 }
 
 func TestEmptyPrefixAndFallback(t *testing.T) {
-	os.Setenv("GRPC_PORT", "7777")
-	defer os.Unsetenv("GRPC_PORT")
+	t.Setenv("PAYFLOW_GRPC_PORT", "7777")
 
 	cfg := Load("")
 	if cfg.Server.GRPCPort != "7777" {
-		t.Errorf("expected GRPCPort 7777 from direct key, got %s", cfg.Server.GRPCPort)
+		t.Errorf("expected GRPCPort 7777 from PAYFLOW_ fallback, got %s", cfg.Server.GRPCPort)
+	}
+
+	t.Setenv("GRPC_PORT", "8888")
+	cfgDirect := Load("CUSTOM")
+	if cfgDirect.Server.GRPCPort != "8888" {
+		t.Errorf("expected GRPCPort 8888 from direct key, got %s", cfgDirect.Server.GRPCPort)
 	}
 }
 
 func TestEdgeCases(t *testing.T) {
 	// Invalid Redis DB integer string
-	os.Setenv("PAYFLOW_REDIS_DB", "invalid_number")
-	defer os.Unsetenv("PAYFLOW_REDIS_DB")
+	t.Setenv("PAYFLOW_REDIS_DB", "invalid_number")
 
 	// Empty/spaces Kafka brokers
-	os.Setenv("PAYFLOW_KAFKA_BROKERS", " , , ")
-	defer os.Unsetenv("PAYFLOW_KAFKA_BROKERS")
+	t.Setenv("PAYFLOW_KAFKA_BROKERS", " , , ")
 
 	cfg := Load("PAYFLOW")
 

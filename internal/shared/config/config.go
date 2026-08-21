@@ -66,11 +66,16 @@ func envOrDefault(prefix, key, fallback string) string {
 		if val := os.Getenv(p + key); val != "" {
 			return val
 		}
+		if val := os.Getenv(key); val != "" {
+			return val
+		}
+		return fallback
 	}
-	if val := os.Getenv(key); val != "" {
+
+	if val := os.Getenv("PAYFLOW_" + key); val != "" {
 		return val
 	}
-	if val := os.Getenv("PAYFLOW_" + key); val != "" {
+	if val := os.Getenv(key); val != "" {
 		return val
 	}
 	return fallback
