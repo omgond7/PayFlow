@@ -26,6 +26,11 @@ func TestUnwrapAndErrorsIs(t *testing.T) {
 		t.Errorf("expected errors.Is(testErr, io.EOF) to be true")
 	}
 
+	// Test re-exported Is helper
+	if !Is(testErr, io.EOF) {
+		t.Errorf("expected Is(testErr, io.EOF) to be true")
+	}
+
 	// Verify formatted string with wrapped error
 	expected := "[INTERNAL_ERROR] x: EOF"
 	if testErr.Error() != expected {
@@ -33,7 +38,7 @@ func TestUnwrapAndErrorsIs(t *testing.T) {
 	}
 }
 
-func TestIsCode(t *testing.T) {
+func TestIsCodeAndGetCode(t *testing.T) {
 	err := NotFound("gone")
 
 	// Test acceptance criterion: IsCode(NotFound("gone"), CodeNotFound) returns true
@@ -46,15 +51,48 @@ func TestIsCode(t *testing.T) {
 		t.Errorf("expected IsCode(err, CodeConflict) to be false")
 	}
 
+	// Test GetCode
+	if GetCode(err) != CodeNotFound {
+		t.Errorf("expected GetCode(err) to return CodeNotFound, got %s", GetCode(err))
+	}
+
 	// Test nil error
 	if IsCode(nil, CodeNotFound) {
 		t.Errorf("expected IsCode(nil, CodeNotFound) to be false")
+	}
+	if GetCode(nil) != "" {
+		t.Errorf("expected GetCode(nil) to be empty string, got %s", GetCode(nil))
 	}
 
 	// Test standard non-AppError
 	stdErr := stderrors.New("standard error")
 	if IsCode(stdErr, CodeNotFound) {
 		t.Errorf("expected IsCode(stdErr, CodeNotFound) to be false")
+	}
+	if GetCode(stdErr) != CodeInternal {
+		t.Errorf("expected GetCode(stdErr) to return CodeInternal, got %s", GetCode(stdErr))
+	}
+}
+
+func TestFormattedConstructors(t *testing.T) {
+	err1 := NotFoundf("user %d not found", 42)
+	if err1.Error() != "[NOT_FOUND] user 42 not found" {
+		t.Errorf("unexpected error string: %s", err1.Error())
+	}
+
+	err2 := Conflictf("resource %s exists", "account_1")
+	if err2.Error() != "[CONFLICT] resource account_1 exists" {
+		t.Errorf("unexpected error string: %s", err2.Error())
+	}
+
+	err3 := Validationf("amount %d must be > 0", -10)
+	if err3.Error() != "[VALIDATION_ERROR] amount -10 must be > 0" {
+		t.Errorf("unexpected error string: %s", err3.Error())
+	}
+
+	err4 := Internalf(io.ErrUnexpectedEOF, "failed to read %s", "stream")
+	if err4.Error() != "[INTERNAL_ERROR] failed to read stream: unexpected EOF" {
+		t.Errorf("unexpected error string: %s", err4.Error())
 	}
 }
 
@@ -104,5 +142,16 @@ func TestNilAppError(t *testing.T) {
 	}
 	if err.Unwrap() != nil {
 		t.Errorf("expected nil on nil AppError.Unwrap(), got %v", err.Unwrap())
+	}
+}
+
+func TestAsHelper(t *testing.T) {
+	baseErr := NotFound("not found")
+	var target *AppError
+	if !As(baseErr, &target) {
+		t.Fatalf("expected As to succeed")
+	}
+	if target.Code != CodeNotFound {
+		t.Errorf("expected code %s, got %s", CodeNotFound, target.Code)
 	}
 }
