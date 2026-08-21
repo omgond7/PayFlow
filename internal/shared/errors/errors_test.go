@@ -8,9 +8,6 @@ import (
 
 func TestAppErrorImplementsError(t *testing.T) {
 	var err error = New(CodeNotFound, "resource not found")
-	if err == nil {
-		t.Fatal("expected non-nil error")
-	}
 	expected := "[NOT_FOUND] resource not found"
 	if err.Error() != expected {
 		t.Errorf("expected %q, got %q", expected, err.Error())
