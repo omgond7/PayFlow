@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: payflow-payment
+
+server:
+  port: 8085
+
+grpc:
+  server:
+    port: 50051
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
