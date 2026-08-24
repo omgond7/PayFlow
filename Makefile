@@ -1,27 +1,29 @@
-.PHONY: all build test-unit test-integration test-e2e test-race lint proto-gen docker-up docker-down migrate-up migrate-down
+.PHONY: all build clean test-unit test-integration test-e2e test lint proto-gen docker-up docker-down migrate-up migrate-down run-gateway run-payment run-account run-ledger run-notification run-reconciler
 
 all: build
 
 build:
-	go build ./...
+	mvn clean package -DskipTests
+
+clean:
+	mvn clean
 
 test-unit:
-	@echo "TODO: test-unit"
+	mvn test
 
 test-integration:
-	@echo "TODO: test-integration"
+	mvn verify -P integration-test
 
 test-e2e:
-	@echo "TODO: test-e2e"
+	mvn verify -P e2e-test
 
-test-race:
-	@echo "TODO: test-race"
+test: test-unit
 
 lint:
-	@echo "TODO: lint"
+	mvn compile
 
 proto-gen:
-	@echo "TODO: proto-gen"
+	mvn generate-sources
 
 docker-up:
 	docker compose -f deployments/docker-compose.yml up -d
@@ -30,7 +32,25 @@ docker-down:
 	docker compose -f deployments/docker-compose.yml down -v
 
 migrate-up:
-	@echo "TODO: migrate-up"
+	@echo "Database migrations run automatically on service startup via Flyway"
 
 migrate-down:
-	@echo "TODO: migrate-down"
+	@echo "Database reset handled via docker-down"
+
+run-gateway:
+	mvn spring-boot:run -pl payflow-gateway
+
+run-payment:
+	mvn spring-boot:run -pl payflow-payment
+
+run-account:
+	mvn spring-boot:run -pl payflow-account
+
+run-ledger:
+	mvn spring-boot:run -pl payflow-ledger
+
+run-notification:
+	mvn spring-boot:run -pl payflow-notification
+
+run-reconciler:
+	mvn spring-boot:run -pl payflow-reconciler

@@ -7,18 +7,9 @@ target/
 .mvn/timing.properties
 .mvn/wrapper/maven-wrapper.jar
 
-# Binaries & Libraries
-*.exe
-*.dll
-*.so
-*.dylib
+# Binaries & Distribution
 bin/
 dist/
-
-# Test output & coverage
-*.test
-*.out
-coverage.txt
 
 # Environment variables & secrets
 .env
