@@ -1,29 +1,36 @@
-# Binaries for programs and plugins
+# Maven & Java build outputs
+target/
+*.class
+*.jar
+*.war
+*.ear
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Binaries & Libraries
 *.exe
-*.exe~
 *.dll
 *.so
 *.dylib
 bin/
 dist/
 
-# Test binary, built with `go test -c`
+# Test output & coverage
 *.test
-
-# Output of the go coverage tool
 *.out
 coverage.txt
 
-# Dependency directories
-vendor/
-
-# Environment variables
+# Environment variables & secrets
 .env
 .env.*
 !.env.example
 
-# IDEs
+# IDEs & Editors
 .idea/
+*.iml
+.project
+.classpath
+.settings/
 .vscode/
 *.swp
 *.swo
