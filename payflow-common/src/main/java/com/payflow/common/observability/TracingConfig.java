@@ -22,6 +22,7 @@ import java.time.Duration;
 @Configuration
 @ConditionalOnClass(OtlpGrpcSpanExporter.class)
 @EnableConfigurationProperties(PayflowProperties.class)
+@SuppressWarnings("null")
 public class TracingConfig {
 
     @Bean
