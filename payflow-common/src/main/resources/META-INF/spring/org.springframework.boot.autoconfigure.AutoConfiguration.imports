@@ -2,5 +2,7 @@ com.payflow.common.config.PayflowAutoConfiguration
 com.payflow.common.error.PayflowErrorAutoConfiguration
 com.payflow.common.observability.LoggingConfig
 com.payflow.common.observability.TracingConfig
+com.payflow.common.observability.MetricsConfig
+
 
 

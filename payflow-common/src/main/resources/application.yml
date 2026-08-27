@@ -24,8 +24,16 @@ payflow:
     endpoint: "localhost:4317"
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: payflow
   tracing:
     sampling:
       probability: 1.0
+
 
 
