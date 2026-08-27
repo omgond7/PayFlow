@@ -1,1 +1,3 @@
 com.payflow.common.config.PayflowAutoConfiguration
+com.payflow.common.error.PayflowErrorAutoConfiguration
+

@@ -1,22 +1,25 @@
+# Default shared Spring Boot and PayFlow configuration
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:payflow_dev}?sslmode=${POSTGRES_SSL_MODE:disable}
+    username: ${POSTGRES_USER:payflow}
+    password: ${POSTGRES_PASSWORD:payflow}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: ${KAFKA_GROUP_ID:payflow}
+
 payflow:
   server:
     grpc-port: "50051"
     http-port: "8080"
-  postgres:
-    host: "localhost"
-    port: 5432
-    user: "payflow"
-    password: "payflow"
-    db-name: "payflow_dev"
-    ssl-mode: "disable"
-  redis:
-    host: "localhost"
-    port: 6379
-    password: ""
-    database: 0
-  kafka:
-    brokers:
-      - "localhost:9092"
-    group-id: "payflow"
   jaeger:
     endpoint: "localhost:4317"
+
