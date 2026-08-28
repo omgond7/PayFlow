@@ -49,8 +49,9 @@ public class TracingConfig {
     }
 
     @Bean
+    @org.springframework.context.annotation.Primary
     @ConditionalOnMissingBean
-    public SpanProcessor otelSpanProcessor(OtlpGrpcSpanExporter spanExporter) {
+    public SpanProcessor payflowSpanProcessor(OtlpGrpcSpanExporter spanExporter) {
         return BatchSpanProcessor.builder(spanExporter).build();
     }
 }

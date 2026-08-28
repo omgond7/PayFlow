@@ -3,6 +3,8 @@ com.payflow.common.error.PayflowErrorAutoConfiguration
 com.payflow.common.observability.LoggingConfig
 com.payflow.common.observability.TracingConfig
 com.payflow.common.observability.MetricsConfig
-
+com.payflow.common.config.DatabaseConfig
+com.payflow.common.config.RedisConfig
+com.payflow.common.resilience.ResilienceConfig
 
 

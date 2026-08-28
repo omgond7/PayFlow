@@ -46,7 +46,7 @@ class TracingConfigTest {
     @Test
     void testOtelSpanProcessor() {
         OtlpGrpcSpanExporter exporter = tracingConfig.otlpGrpcSpanExporter(properties);
-        SpanProcessor processor = tracingConfig.otelSpanProcessor(exporter);
+        SpanProcessor processor = tracingConfig.payflowSpanProcessor(exporter);
         assertThat(processor).isNotNull();
     }
 }

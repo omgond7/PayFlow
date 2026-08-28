@@ -5,6 +5,15 @@ spring:
     username: ${POSTGRES_USER:payflow}
     password: ${POSTGRES_PASSWORD:payflow}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      max-lifetime: 1800000
+      idle-timeout: 300000
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -34,6 +43,28 @@ management:
   tracing:
     sampling:
       probability: 1.0
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        failureRateThreshold: 50
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        waitDuration: 100ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        exponentialMaxWaitDuration: 2s
+  bulkhead:
+    configs:
+      default:
+        maxConcurrentCalls: 25
 
 
 
