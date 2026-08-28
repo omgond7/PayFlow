@@ -7,5 +7,7 @@ com.payflow.common.config.DatabaseConfig
 com.payflow.common.config.RedisConfig
 com.payflow.common.resilience.ResilienceConfig
 com.payflow.common.idempotency.IdempotencyManager
+com.payflow.common.outbox.OutboxWriter
+com.payflow.common.outbox.OutboxPoller
 
 
