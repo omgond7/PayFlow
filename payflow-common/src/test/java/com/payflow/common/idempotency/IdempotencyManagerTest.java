@@ -68,7 +68,6 @@ public class IdempotencyManagerTest {
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             public <T> T execute(org.springframework.data.redis.core.script.RedisScript<T> script, java.util.List<String> keys, Object... args) {
                 String key = keys.get(0);
                 String expectedVal = (String) args[0];
