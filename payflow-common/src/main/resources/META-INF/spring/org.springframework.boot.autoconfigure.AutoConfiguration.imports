@@ -6,5 +6,6 @@ com.payflow.common.observability.MetricsConfig
 com.payflow.common.config.DatabaseConfig
 com.payflow.common.config.RedisConfig
 com.payflow.common.resilience.ResilienceConfig
+com.payflow.common.idempotency.IdempotencyManager
 
 
