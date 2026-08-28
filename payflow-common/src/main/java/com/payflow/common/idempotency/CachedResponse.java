@@ -1,6 +1,8 @@
 package com.payflow.common.idempotency;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Encapsulates a cached HTTP/RPC response for idempotent request replays.
@@ -19,4 +21,21 @@ public record CachedResponse(
             createdAt = Instant.now();
         }
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof CachedResponse that)) return false;
+        return statusCode == that.statusCode &&
+                Arrays.equals(body, that.body) &&
+                Objects.equals(createdAt, that.createdAt);
+    }
+
+    @Override
+    public int hashCode() {
+        int result = Objects.hash(statusCode, createdAt);
+        result = 31 * result + Arrays.hashCode(body);
+        return result;
+    }
 }
+

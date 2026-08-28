@@ -26,19 +26,26 @@ public class KafkaProducerServiceImpl implements KafkaProducerService {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaProducerServiceImpl.class);
     private static final long DEFAULT_SEND_TIMEOUT_SECONDS = 5;
-
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
+    private final long sendTimeoutSeconds;
 
     @Autowired
-    public KafkaProducerServiceImpl(KafkaTemplate<String, byte[]> kafkaTemplate) {
+    public KafkaProducerServiceImpl(
+            KafkaTemplate<String, byte[]> kafkaTemplate,
+            @org.springframework.beans.factory.annotation.Value("${payflow.kafka.send-timeout-seconds:5}") long sendTimeoutSeconds) {
         this.kafkaTemplate = kafkaTemplate;
+        this.sendTimeoutSeconds = sendTimeoutSeconds;
+    }
+
+    public KafkaProducerServiceImpl(KafkaTemplate<String, byte[]> kafkaTemplate) {
+        this(kafkaTemplate, DEFAULT_SEND_TIMEOUT_SECONDS);
     }
 
     @Override
     public void publish(String topic, String key, byte[] value) {
         try {
             CompletableFuture<SendResult<String, byte[]>> future = kafkaTemplate.send(topic, key, value);
-            SendResult<String, byte[]> result = future.get(DEFAULT_SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            SendResult<String, byte[]> result = future.get(sendTimeoutSeconds, TimeUnit.SECONDS);
             log.debug("Published Kafka event to topic={}, key={}, partition={}, offset={}",
                     topic, key, result.getRecordMetadata().partition(), result.getRecordMetadata().offset());
         } catch (InterruptedException e) {

@@ -134,6 +134,35 @@ public class KafkaProducerAndDlqTest {
     }
 
     @Test
+    void testPostgresDlqWriterTruncatesMassiveErrorStackTrace() {
+        String topic = "payment.events";
+        String key = "pay-large-err";
+        byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
+
+        // Build deeply nested exception to produce > 4000 char stack trace
+        Exception root = new RuntimeException("Root reason " + "x".repeat(500));
+        for (int i = 0; i < 30; i++) {
+            root = new RuntimeException("Nested layer " + i + " " + "y".repeat(200), root);
+        }
+
+        postgresDlqWriter.writeDead(topic, key, payload, root);
+
+        ArgumentCaptor<Object> argsCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(jdbcTemplate, times(1)).update(
+                anyString(),
+                argsCaptor.capture(),
+                argsCaptor.capture(),
+                argsCaptor.capture(),
+                argsCaptor.capture()
+        );
+
+        var captured = argsCaptor.getAllValues();
+        String errorMsg = (String) captured.get(3);
+        assertTrue(errorMsg.length() <= 4000 + "... [truncated]".length(), "Error message must be bounded to 4000 chars + suffix");
+        assertTrue(errorMsg.endsWith("... [truncated]"));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void testKafkaConsumerConfigCreatesErrorHandlerAndFactory() {
         ObjectProvider<PostgresDlqWriter> dlqProvider = mock(ObjectProvider.class);

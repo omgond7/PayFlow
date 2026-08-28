@@ -22,7 +22,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(classes = RedisConfigTest.TestConfig.class, properties = {
+@SpringBootTest(classes = {RedisConfigTest.FactoryConfig.class, RedisConfig.class}, properties = {
         "grpc.server.port=-1"
 })
 public class RedisConfigTest {
@@ -42,7 +42,7 @@ public class RedisConfigTest {
         assertTrue(redisTemplate.getValueSerializer() instanceof GenericJackson2JsonRedisSerializer);
     }
 
-    @Configuration
+    @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {
             DataSourceAutoConfiguration.class,
             DataSourceTransactionManagerAutoConfiguration.class,
@@ -50,8 +50,7 @@ public class RedisConfigTest {
             JpaRepositoriesAutoConfiguration.class,
             KafkaAutoConfiguration.class
     })
-    @Import(RedisConfig.class)
-    static class TestConfig {
+    static class FactoryConfig {
         @Bean
         public RedisConnectionFactory redisConnectionFactory() {
             return Mockito.mock(RedisConnectionFactory.class);

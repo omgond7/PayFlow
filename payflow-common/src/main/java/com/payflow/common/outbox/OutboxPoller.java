@@ -3,12 +3,12 @@ package com.payflow.common.outbox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -16,6 +16,7 @@ import java.util.List;
 /**
  * Background poller that queries unpublished outbox events and publishes them to Apache Kafka.
  * Uses {@code FOR UPDATE SKIP LOCKED} to prevent dual-processing by concurrent poller instances.
+ * Executes database updates per-event so network I/O to Kafka does not hold long-lived DB transactions.
  */
 @Component
 @ConditionalOnClass(JdbcTemplate.class)
@@ -28,9 +29,9 @@ public class OutboxPoller {
     private static final String SELECT_UNPUBLISHED_SQL =
             "SELECT id, aggregate_type, aggregate_id, event_type, payload " +
             "FROM outbox_events " +
-            "WHERE published_at IS NULL " +
+            "WHERE published_at IS NULL AND retry_count < ? " +
             "ORDER BY id " +
-            "LIMIT 100 " +
+            "LIMIT ? " +
             "FOR UPDATE SKIP LOCKED";
 
     private static final String MARK_PUBLISHED_SQL =
@@ -41,28 +42,44 @@ public class OutboxPoller {
 
     private final JdbcTemplate jdbcTemplate;
     private final KafkaProducerService kafkaProducerService;
+    private final int maxRetries;
+    private final int batchSize;
 
     @Autowired
-    public OutboxPoller(JdbcTemplate jdbcTemplate, KafkaProducerService kafkaProducerService) {
+    public OutboxPoller(
+            JdbcTemplate jdbcTemplate,
+            KafkaProducerService kafkaProducerService,
+            @Value("${payflow.outbox.max-retries:5}") int maxRetries,
+            @Value("${payflow.outbox.batch-size:100}") int batchSize) {
         this.jdbcTemplate = jdbcTemplate;
         this.kafkaProducerService = kafkaProducerService;
+        this.maxRetries = maxRetries;
+        this.batchSize = batchSize;
+    }
+
+    public OutboxPoller(JdbcTemplate jdbcTemplate, KafkaProducerService kafkaProducerService) {
+        this(jdbcTemplate, kafkaProducerService, 5, 100);
     }
 
     /**
-     * Polls unpublished outbox events every 500ms and publishes them to Kafka.
+     * Polls unpublished outbox events and publishes them to Kafka.
      *
      * @return the number of events processed in this polling cycle
      */
-    @Scheduled(fixedDelay = 500)
-    @Transactional
+    @Scheduled(fixedDelayString = "${payflow.outbox.poll-interval-ms:500}")
     public int pollAndPublish() {
-        List<OutboxRecord> records = jdbcTemplate.query(SELECT_UNPUBLISHED_SQL, (rs, rowNum) -> new OutboxRecord(
-                rs.getLong("id"),
-                rs.getString("aggregate_type"),
-                rs.getString("aggregate_id"),
-                rs.getString("event_type"),
-                rs.getString("payload")
-        ));
+        List<OutboxRecord> records = jdbcTemplate.query(
+                SELECT_UNPUBLISHED_SQL,
+                (rs, rowNum) -> new OutboxRecord(
+                        rs.getLong("id"),
+                        rs.getString("aggregate_type"),
+                        rs.getString("aggregate_id"),
+                        rs.getString("event_type"),
+                        rs.getString("payload")
+                ),
+                maxRetries,
+                batchSize
+        );
 
         if (records.isEmpty()) {
             return 0;
@@ -96,3 +113,4 @@ public class OutboxPoller {
     ) {
     }
 }
+

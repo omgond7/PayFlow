@@ -82,7 +82,7 @@ public class OutboxTest {
         OutboxPoller.OutboxRecord record1 = new OutboxPoller.OutboxRecord(1L, "payment", "pay-1", "PaymentCreated", "{\"amount\":100}");
         OutboxPoller.OutboxRecord record2 = new OutboxPoller.OutboxRecord(2L, "account", "acc-9", "HoldPlaced", "{\"holdId\":99}");
 
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(List.of(record1, record2));
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any())).thenReturn(List.of(record1, record2));
 
         int processed = outboxPoller.pollAndPublish();
         assertEquals(2, processed);
@@ -101,7 +101,7 @@ public class OutboxTest {
     void testOutboxPollerIncrementsRetryCountOnKafkaPublishFailure() {
         OutboxPoller.OutboxRecord record = new OutboxPoller.OutboxRecord(10L, "payment", "pay-err", "PaymentFailed", "{\"error\":\"fail\"}");
 
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(List.of(record));
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any())).thenReturn(List.of(record));
         doThrow(new RuntimeException("Kafka broker unreachable"))
                 .when(kafkaProducerService).publish(anyString(), anyString(), any(byte[].class));
 
@@ -115,7 +115,7 @@ public class OutboxTest {
     @Test
     @SuppressWarnings("unchecked")
     void testOutboxPollerReturnsZeroOnEmptyBatch() {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(Collections.emptyList());
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any())).thenReturn(Collections.emptyList());
 
         int processed = outboxPoller.pollAndPublish();
         assertEquals(0, processed);

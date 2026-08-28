@@ -66,6 +66,19 @@ public class IdempotencyManagerTest {
             public Boolean delete(String key) {
                 return inMemoryRedis.remove(key) != null;
             }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T execute(org.springframework.data.redis.core.script.RedisScript<T> script, java.util.List<String> keys, Object... args) {
+                String key = keys.get(0);
+                String expectedVal = (String) args[0];
+                String actualVal = inMemoryRedis.get(key);
+                if (expectedVal != null && expectedVal.equals(actualVal)) {
+                    inMemoryRedis.remove(key);
+                    return (T) Long.valueOf(1L);
+                }
+                return (T) Long.valueOf(0L);
+            }
         };
 
         idempotencyManager = new IdempotencyManager(redisTemplate, objectMapper, Duration.ofHours(24));
@@ -143,5 +156,24 @@ public class IdempotencyManagerTest {
         assertFalse(idempotencyManager.lock(""));
         assertFalse(idempotencyManager.unlock(null));
         assertFalse(idempotencyManager.unlock(""));
+    }
+
+    @Test
+    void testFencingTokenLockAndUnlock() {
+        String key = "fencing-transfer-key";
+        String tokenA = "token-instance-A";
+        String tokenB = "token-instance-B";
+
+        assertTrue(idempotencyManager.lock(key, tokenA));
+        assertFalse(idempotencyManager.lock(key, tokenB), "Token B must not acquire lock held by Token A");
+
+        // Unlock with mismatched token returns false
+        assertFalse(idempotencyManager.unlock(key, tokenB), "Mismatched token B must not release Token A's lock");
+
+        // Unlock with matching token returns true
+        assertTrue(idempotencyManager.unlock(key, tokenA), "Matching token A must release lock");
+
+        // Now Token B can acquire
+        assertTrue(idempotencyManager.lock(key, tokenB));
     }
 }

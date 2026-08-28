@@ -10,9 +10,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.Collections;
 import java.util.Optional;
 
 /**
@@ -20,7 +23,7 @@ import java.util.Optional;
  * <p>
  * Guarantees exactly-once execution semantics by providing:
  * <ul>
- *     <li>Distributed execution locking (prevents concurrent duplicate requests from executing simultaneously)</li>
+ *     <li>Distributed execution locking with fencing tokens and atomic release (prevents concurrent duplicate requests from executing simultaneously and avoids lock stomping)</li>
  *     <li>Atomic caching of generated responses with configurable TTL</li>
  *     <li>Safe deserialization and replay of prior responses</li>
  * </ul>
@@ -35,6 +38,11 @@ public class IdempotencyManager {
     private static final String IDEMPOTENCY_PREFIX = "idempotency:";
     private static final String LOCK_PREFIX = "idempotency:lock:";
     private static final Duration DEFAULT_LOCK_TTL = Duration.ofSeconds(30);
+
+    private static final RedisScript<Long> UNLOCK_LUA_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class
+    );
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -97,32 +105,72 @@ public class IdempotencyManager {
     }
 
     /**
-     * Acquires a distributed lock on the idempotency key for 30 seconds.
+     * Acquires a distributed lock with a fencing owner token and custom TTL.
+     *
+     * @param key        the client-provided idempotency key
+     * @param ownerToken the unique identifier / fencing token of the lock owner
+     * @param lockTtl    the time-to-live duration for this lock
+     * @return true if lock was acquired, false if already held by another process
+     */
+    public boolean lock(String key, String ownerToken, Duration lockTtl) {
+        if (key == null || key.isBlank() || ownerToken == null || ownerToken.isBlank()) {
+            return false;
+        }
+        String lockKey = LOCK_PREFIX + key;
+        Duration effectiveTtl = lockTtl != null ? lockTtl : DEFAULT_LOCK_TTL;
+        Boolean success = redisTemplate.opsForValue().setIfAbsent(lockKey, ownerToken, effectiveTtl);
+        return Boolean.TRUE.equals(success);
+    }
+
+    /**
+     * Acquires a distributed lock with a fencing owner token and default 30-second TTL.
+     *
+     * @param key        the client-provided idempotency key
+     * @param ownerToken the unique identifier / fencing token of the lock owner
+     * @return true if lock was acquired, false if already held by another process
+     */
+    public boolean lock(String key, String ownerToken) {
+        return lock(key, ownerToken, DEFAULT_LOCK_TTL);
+    }
+
+    /**
+     * Acquires a distributed lock on the idempotency key with default token.
      *
      * @param key the client-provided idempotency key
      * @return true if lock was acquired, false if another process holds the lock
      */
     public boolean lock(String key) {
+        return lock(key, "LOCKED", DEFAULT_LOCK_TTL);
+    }
+
+    /**
+     * Atomically releases the distributed lock ONLY IF the stored owner token matches.
+     * Prevents lock stomping / invalidating subsequent holders if the operation exceeded TTL.
+     *
+     * @param key        the client-provided idempotency key
+     * @param ownerToken the unique identifier / fencing token used when acquiring the lock
+     * @return true if lock was verified and released, false if mismatched or expired
+     */
+    public boolean unlock(String key, String ownerToken) {
         if (key == null || key.isBlank()) {
             return false;
         }
         String lockKey = LOCK_PREFIX + key;
-        Boolean success = redisTemplate.opsForValue().setIfAbsent(lockKey, "LOCKED", DEFAULT_LOCK_TTL);
-        return Boolean.TRUE.equals(success);
+        if (ownerToken == null || ownerToken.isBlank()) {
+            Boolean deleted = redisTemplate.delete(lockKey);
+            return Boolean.TRUE.equals(deleted);
+        }
+        Long result = redisTemplate.execute(UNLOCK_LUA_SCRIPT, Collections.singletonList(lockKey), ownerToken);
+        return result != null && result > 0;
     }
 
     /**
-     * Releases the distributed lock on the idempotency key.
+     * Releases the distributed lock unconditionally.
      *
      * @param key the client-provided idempotency key
      * @return true if lock was released, false otherwise
      */
     public boolean unlock(String key) {
-        if (key == null || key.isBlank()) {
-            return false;
-        }
-        String lockKey = LOCK_PREFIX + key;
-        Boolean deleted = redisTemplate.delete(lockKey);
-        return Boolean.TRUE.equals(deleted);
+        return unlock(key, null);
     }
 }
