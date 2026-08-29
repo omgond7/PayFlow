@@ -36,7 +36,7 @@ migrate-up:
 	mvn compile -pl payflow-payment,payflow-account,payflow-ledger
 
 migrate-down:
-	@echo "Dropping all PayFlow database tables and custom types..."
+	@echo "⚠️ WARNING: Dropping all PayFlow local development database tables and custom types..."
 	docker exec -i $$(docker ps -q -f name=postgres) psql -U payflow -d payflow_dev -c "DROP TABLE IF EXISTS ledger_entries, ledger_transactions, holds, accounts, saga_steps, payments, outbox_events, dead_letter_queue, flyway_schema_history CASCADE; DROP TYPE IF EXISTS payment_status, saga_step_status, account_status, account_type, hold_status CASCADE;"
 
 migrate-reset: migrate-down migrate-up
