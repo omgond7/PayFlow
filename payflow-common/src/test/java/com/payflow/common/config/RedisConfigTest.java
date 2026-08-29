@@ -47,7 +47,8 @@ public class RedisConfigTest {
             DataSourceTransactionManagerAutoConfiguration.class,
             HibernateJpaAutoConfiguration.class,
             JpaRepositoriesAutoConfiguration.class,
-            KafkaAutoConfiguration.class
+            KafkaAutoConfiguration.class,
+            org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration.class
     })
     static class FactoryConfig {
         @Bean

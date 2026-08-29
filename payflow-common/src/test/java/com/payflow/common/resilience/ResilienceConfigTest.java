@@ -133,7 +133,8 @@ public class ResilienceConfigTest {
             HibernateJpaAutoConfiguration.class,
             JpaRepositoriesAutoConfiguration.class,
             RedisAutoConfiguration.class,
-            KafkaAutoConfiguration.class
+            KafkaAutoConfiguration.class,
+            org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration.class
     })
     @Import({ResilienceConfig.class, DummyPaymentService.class})
     static class TestConfig {

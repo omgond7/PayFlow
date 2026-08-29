@@ -1,4 +1,4 @@
-.PHONY: all build clean test-unit test-integration test-e2e test lint proto-gen docker-up docker-down migrate-up migrate-down run-gateway run-payment run-account run-ledger run-notification run-reconciler
+.PHONY: all build clean test-unit test-integration test-e2e test lint proto-gen docker-up docker-down migrate-up migrate-down migrate-reset run-gateway run-payment run-account run-ledger run-notification run-reconciler
 
 all: build
 
@@ -32,10 +32,14 @@ docker-down:
 	docker compose -f deployments/docker-compose.yml down -v
 
 migrate-up:
-	@echo "Database migrations run automatically on service startup via Flyway"
+	@echo "Applying Flyway database migrations..."
+	mvn compile -pl payflow-payment,payflow-account,payflow-ledger
 
 migrate-down:
-	@echo "Database reset handled via docker-down"
+	@echo "Dropping all PayFlow database tables and custom types..."
+	docker exec -i $$(docker ps -q -f name=postgres) psql -U payflow -d payflow_dev -c "DROP TABLE IF EXISTS ledger_entries, ledger_transactions, holds, accounts, saga_steps, payments, outbox_events, dead_letter_queue, flyway_schema_history CASCADE; DROP TYPE IF EXISTS payment_status, saga_step_status, account_status, account_type, hold_status CASCADE;"
+
+migrate-reset: migrate-down migrate-up
 
 run-gateway:
 	mvn spring-boot:run -pl payflow-gateway
