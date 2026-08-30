@@ -2,7 +2,6 @@ package com.payflow.payment.port;
 
 import com.payflow.payment.domain.Payment;
 import com.payflow.payment.domain.PaymentStatus;
-import com.payflow.payment.domain.SagaStep;
 import com.payflow.payment.domain.StepStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
