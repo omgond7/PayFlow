@@ -51,7 +51,7 @@ public class SagaDefinition {
     public List<SagaStepDef> compensationOrder() {
         return steps.stream()
                 .filter(step -> step.compensationEvent() != null)
-                .sorted(Comparator.comparingInt(SagaStepDef::order).reversed())
+                .sorted((stepA, stepB) -> Integer.compare(stepB.order(), stepA.order()))
                 .toList();
     }
 }
