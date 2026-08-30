@@ -1,0 +1,56 @@
+package com.payflow.payment.port;
+
+import com.payflow.payment.domain.Payment;
+import com.payflow.payment.domain.PaymentStatus;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Port interface for Payment entity persistence operations.
+ */
+public interface PaymentRepository {
+
+    /**
+     * Persists or updates the Payment entity.
+     *
+     * @param payment Payment aggregate
+     * @return persisted Payment
+     */
+    Payment save(Payment payment);
+
+    /**
+     * Finds a payment by its unique ID.
+     *
+     * @param id Payment UUID
+     * @return Optional containing the payment if found
+     */
+    Optional<Payment> findById(UUID id);
+
+    /**
+     * Finds a payment by its idempotency key.
+     *
+     * @param key Idempotency key
+     * @return Optional containing the payment if found
+     */
+    Optional<Payment> findByIdempotencyKey(String key);
+
+    /**
+     * Atomically transitions payment status using Compare-And-Swap (CAS) with optimistic concurrency version check.
+     *
+     * @param paymentId  Payment UUID
+     * @param fromStatus Current expected status
+     * @param toStatus   Target status
+     * @param version    Current expected version
+     * @return number of rows updated (1 if successful, 0 if CAS/version check failed)
+     */
+    int updateStatus(UUID paymentId, PaymentStatus fromStatus, PaymentStatus toStatus, int version);
+
+    /**
+     * Sets error message and updates payment timestamp.
+     *
+     * @param paymentId    Payment UUID
+     * @param errorMessage Error message details
+     */
+    void setError(UUID paymentId, String errorMessage);
+}
