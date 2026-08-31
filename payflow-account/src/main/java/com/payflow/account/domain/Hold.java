@@ -5,9 +5,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -18,7 +22,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "holds")
-public class Hold {
+public class Hold implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -46,6 +50,9 @@ public class Hold {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Transient
+    private boolean isNew = true;
+
     public Hold() {
     }
 
@@ -58,6 +65,18 @@ public class Hold {
         this.expiresAt = expiresAt;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
+        this.isNew = true;
+    }
+
+    @Override
+    public boolean isNew() {
+        return this.isNew;
+    }
+
+    @PostPersist
+    @PostLoad
+    protected void markNotNew() {
+        this.isNew = false;
     }
 
     @PrePersist
@@ -106,6 +125,7 @@ public class Hold {
 
     // Getters and Setters
 
+    @Override
     public UUID getId() {
         return id;
     }
