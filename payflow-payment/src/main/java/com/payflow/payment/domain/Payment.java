@@ -5,11 +5,16 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 import org.springframework.statemachine.StateMachine;
 
 import java.time.Instant;
@@ -17,26 +22,26 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Payment domain entity representing a financial transfer in the PayFlow system.
+ * Payment domain entity representing a distributed payment workflow.
  */
 @Entity
 @Table(name = "payments")
-public class Payment {
+public class Payment implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 255)
+    @Column(name = "idempotency_key", nullable = false, unique = true, updatable = false, length = 255)
     private String idempotencyKey;
 
-    @Column(name = "source_account_id", nullable = false)
+    @Column(name = "source_account_id", nullable = false, updatable = false)
     private UUID sourceAccountId;
 
-    @Column(name = "dest_account_id", nullable = false)
+    @Column(name = "dest_account_id", nullable = false, updatable = false)
     private UUID destAccountId;
 
-    @Column(name = "amount", nullable = false)
+    @Column(name = "amount", nullable = false, updatable = false)
     private long amount;
 
     @Column(name = "currency", nullable = false, length = 3)
@@ -49,7 +54,8 @@ public class Payment {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "metadata", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "metadata")
     private String metadata;
 
     @Column(name = "error_message", columnDefinition = "TEXT")
@@ -67,6 +73,9 @@ public class Payment {
     @Version
     @Column(name = "version", nullable = false)
     private int version = 1;
+
+    @Transient
+    private boolean isNew = true;
 
     @Transient
     private StateMachine<PaymentStatus, PaymentEvent> stateMachine;
@@ -87,6 +96,18 @@ public class Payment {
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
         this.version = 1;
+        this.isNew = true;
+    }
+
+    @Override
+    public boolean isNew() {
+        return this.isNew;
+    }
+
+    @PostPersist
+    @PostLoad
+    protected void markNotNew() {
+        this.isNew = false;
     }
 
     @PrePersist
@@ -103,6 +124,9 @@ public class Payment {
         if (this.status == null) {
             this.status = PaymentStatus.CREATED;
         }
+        if (this.currency == null) {
+            this.currency = "INR";
+        }
     }
 
     @PreUpdate
@@ -110,8 +134,41 @@ public class Payment {
         this.updatedAt = Instant.now();
     }
 
+    public void setStateMachine(StateMachine<PaymentStatus, PaymentEvent> stateMachine) {
+        this.stateMachine = stateMachine;
+    }
+
+    public void bindStateMachine(StateMachine<PaymentStatus, PaymentEvent> stateMachine) {
+        this.stateMachine = stateMachine;
+    }
+
+    public StateMachine<PaymentStatus, PaymentEvent> getStateMachine() {
+        return stateMachine;
+    }
+
+    public boolean sendEvent(PaymentEvent event) {
+        if (stateMachine == null) {
+            throw new IllegalStateException("StateMachine is not bound to this payment entity");
+        }
+        boolean accepted = stateMachine.sendEvent(
+                org.springframework.messaging.support.MessageBuilder
+                        .withPayload(event)
+                        .setHeader("paymentId", this.id)
+                        .build()
+        );
+        if (accepted) {
+            this.status = stateMachine.getState().getId();
+            this.updatedAt = Instant.now();
+            if (this.status == PaymentStatus.COMPLETED || this.status == PaymentStatus.FAILED || this.status == PaymentStatus.COMPENSATED) {
+                this.completedAt = Instant.now();
+            }
+        }
+        return accepted;
+    }
+
     // Getters and Setters
 
+    @Override
     public UUID getId() {
         return id;
     }
@@ -222,14 +279,6 @@ public class Payment {
 
     public void setVersion(int version) {
         this.version = version;
-    }
-
-    public StateMachine<PaymentStatus, PaymentEvent> getStateMachine() {
-        return stateMachine;
-    }
-
-    public void setStateMachine(StateMachine<PaymentStatus, PaymentEvent> stateMachine) {
-        this.stateMachine = stateMachine;
     }
 
     @Override
