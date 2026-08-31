@@ -3,8 +3,12 @@ package com.payflow.ledger.domain;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -15,7 +19,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "ledger_transactions")
-public class LedgerTransaction {
+public class LedgerTransaction implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -33,6 +37,9 @@ public class LedgerTransaction {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Transient
+    private boolean isNew = true;
+
     public LedgerTransaction() {
     }
 
@@ -42,6 +49,7 @@ public class LedgerTransaction {
         this.idempotencyKey = idempotencyKey;
         this.description = description;
         this.createdAt = Instant.now();
+        this.isNew = true;
     }
 
     public LedgerTransaction(UUID id, UUID paymentId, String idempotencyKey, String description, Instant createdAt) {
@@ -50,6 +58,18 @@ public class LedgerTransaction {
         this.idempotencyKey = idempotencyKey;
         this.description = description;
         this.createdAt = createdAt != null ? createdAt : Instant.now();
+        this.isNew = true;
+    }
+
+    @Override
+    public boolean isNew() {
+        return this.isNew;
+    }
+
+    @PostPersist
+    @PostLoad
+    protected void markNotNew() {
+        this.isNew = false;
     }
 
     @PrePersist
@@ -64,44 +84,25 @@ public class LedgerTransaction {
 
     // Getters
 
+    @Override
     public UUID getId() {
         return id;
-    }
-
-    public void setId(UUID id) {
-        this.id = id;
     }
 
     public UUID getPaymentId() {
         return paymentId;
     }
 
-    public void setPaymentId(UUID paymentId) {
-        this.paymentId = paymentId;
-    }
-
     public String getIdempotencyKey() {
         return idempotencyKey;
-    }
-
-    public void setIdempotencyKey(String idempotencyKey) {
-        this.idempotencyKey = idempotencyKey;
     }
 
     public String getDescription() {
         return description;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
     public Instant getCreatedAt() {
         return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
     }
 
     @Override
