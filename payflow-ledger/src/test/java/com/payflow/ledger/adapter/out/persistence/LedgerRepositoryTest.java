@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-@Import({JpaLedgerRepository.class, DoubleEntryFactory.class})
+@Import(JpaLedgerRepository.class)
 @TestPropertySource(properties = {
         "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
@@ -38,9 +38,6 @@ public class LedgerRepositoryTest {
 
     @Autowired
     private LedgerRepository ledgerRepository;
-
-    @Autowired
-    private DoubleEntryFactory doubleEntryFactory;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -58,7 +55,7 @@ public class LedgerRepositoryTest {
                 txnId, paymentId, idempotencyKey, "Transfer between accounts"
         );
 
-        List<LedgerEntry> entries = doubleEntryFactory.createDoubleEntry(
+        List<LedgerEntry> entries = DoubleEntryFactory.createDoubleEntry(
                 txnId, sourceAccountId, destAccountId, 5000L, "INR", 15000L, 25000L
         );
 
@@ -90,14 +87,14 @@ public class LedgerRepositoryTest {
         String duplicateKey = "idemp-duplicate-" + UUID.randomUUID();
 
         LedgerTransaction txn1 = new LedgerTransaction(txnId1, UUID.randomUUID(), duplicateKey, "First attempt");
-        List<LedgerEntry> entries1 = doubleEntryFactory.createDoubleEntry(
+        List<LedgerEntry> entries1 = DoubleEntryFactory.createDoubleEntry(
                 txnId1, UUID.randomUUID(), UUID.randomUUID(), 1000L, "INR", 9000L, 11000L
         );
         ledgerRepository.createTransaction(txn1, entries1);
         entityManager.flush();
 
         LedgerTransaction txn2 = new LedgerTransaction(txnId2, UUID.randomUUID(), duplicateKey, "Second attempt");
-        List<LedgerEntry> entries2 = doubleEntryFactory.createDoubleEntry(
+        List<LedgerEntry> entries2 = DoubleEntryFactory.createDoubleEntry(
                 txnId2, UUID.randomUUID(), UUID.randomUUID(), 1000L, "INR", 8000L, 12000L
         );
 
