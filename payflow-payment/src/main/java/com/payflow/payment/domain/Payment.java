@@ -150,12 +150,14 @@ public class Payment implements Persistable<UUID> {
         if (stateMachine == null) {
             throw new IllegalStateException("StateMachine is not bound to this payment entity");
         }
-        boolean accepted = stateMachine.sendEvent(
+        org.springframework.messaging.Message<PaymentEvent> message =
                 org.springframework.messaging.support.MessageBuilder
                         .withPayload(event)
                         .setHeader("paymentId", this.id)
-                        .build()
-        );
+                        .build();
+        org.springframework.statemachine.StateMachineEventResult<PaymentStatus, PaymentEvent> result =
+                stateMachine.sendEvent(reactor.core.publisher.Mono.just(message)).blockLast();
+        boolean accepted = result != null && result.getResultType() == org.springframework.statemachine.StateMachineEventResult.ResultType.ACCEPTED;
         if (accepted) {
             this.status = stateMachine.getState().getId();
             this.updatedAt = Instant.now();

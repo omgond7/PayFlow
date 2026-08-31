@@ -58,7 +58,7 @@ public class DoubleEntryFactoryTest {
         assertEquals(destBalanceAfter, creditEntry.getBalanceAfter());
 
         // Verify zero sum invariant
-        long sum = entries.stream().mapToLong(LedgerEntry::getAmount).sum();
+        long sum = entries.stream().mapToLong(e -> e.getAmount()).sum();
         assertEquals(0L, sum, "Double-entry entries must sum to exactly zero");
     }
 
