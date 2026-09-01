@@ -12,15 +12,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Outbound gRPC client connecting Payment Service to Ledger Service.
- * Wrapped with Resilience4j @CircuitBreaker and @Retry for enterprise-grade fault tolerance.
+ * Wrapped with Resilience4j @CircuitBreaker and @Retry for enterprise-grade fault tolerance,
+ * and passes native gRPC deadlines to prevent socket hangs and thread starvation.
  */
 @Service
 public class LedgerServiceGrpcClient implements LedgerServicePort {
 
     private static final Logger log = LoggerFactory.getLogger(LedgerServiceGrpcClient.class);
+    private static final long GRPC_DEADLINE_SECONDS = 30L;
 
     @GrpcClient("ledger-service")
     private LedgerServiceGrpc.LedgerServiceBlockingStub ledgerStub;
@@ -47,7 +50,7 @@ public class LedgerServiceGrpcClient implements LedgerServicePort {
                 .setIdempotencyKey(idempotencyKey != null ? idempotencyKey : "")
                 .setDescription("Payment transaction " + paymentId)
                 .build();
-        ledgerStub.postTransaction(request);
+        ledgerStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).postTransaction(request);
     }
 
     @Override
@@ -60,6 +63,7 @@ public class LedgerServiceGrpcClient implements LedgerServicePort {
                 .setIdempotencyKey(idempotencyKey != null ? idempotencyKey : "")
                 .setDescription("Payment reversal " + paymentId)
                 .build();
-        ledgerStub.reverseTransaction(request);
+        ledgerStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).reverseTransaction(request);
     }
 }
+

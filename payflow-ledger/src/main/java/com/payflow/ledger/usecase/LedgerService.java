@@ -98,9 +98,15 @@ public class LedgerService {
         UUID txnId = UUID.randomUUID();
         LedgerTransaction txn = new LedgerTransaction(txnId, paymentId, normalizedKey, description);
 
-        // Fetch latest running balances to compute accurate point-in-time balance_after
-        long sourceBalance = ledgerRepository.getBalanceAtTime(sourceAccountId, Instant.now()).orElse(0L);
-        long destBalance = ledgerRepository.getBalanceAtTime(destAccountId, Instant.now()).orElse(0L);
+        // Lock both accounts in deterministic ascending order to completely eliminate deadlocks
+        UUID firstAccount = sourceAccountId.compareTo(destAccountId) < 0 ? sourceAccountId : destAccountId;
+        UUID secondAccount = sourceAccountId.compareTo(destAccountId) < 0 ? destAccountId : sourceAccountId;
+
+        long firstBalance = ledgerRepository.getBalanceForUpdate(firstAccount).orElse(0L);
+        long secondBalance = ledgerRepository.getBalanceForUpdate(secondAccount).orElse(0L);
+
+        long sourceBalance = sourceAccountId.equals(firstAccount) ? firstBalance : secondBalance;
+        long destBalance = destAccountId.equals(firstAccount) ? firstBalance : secondBalance;
 
         long sourceBalanceAfter = sourceBalance - amount;
         long destBalanceAfter = destBalance + amount;
@@ -115,7 +121,17 @@ public class LedgerService {
                 destBalanceAfter
         );
 
-        ledgerRepository.createTransaction(txn, entries);
+        try {
+            ledgerRepository.createTransaction(txn, entries);
+        } catch (PayFlowException e) {
+            // Check if concurrent transaction with same idempotency key committed in parallel
+            Optional<LedgerTransaction> concurrentTxn = ledgerRepository.findByIdempotencyKey(normalizedKey);
+            if (concurrentTxn.isPresent()) {
+                log.info("Idempotent replay detected during concurrent race for key: {}", normalizedKey);
+                return new PostTransactionResult(concurrentTxn.get(), true);
+            }
+            throw e;
+        }
 
         Map<String, Object> eventPayload = Map.of(
                 "transactionId", txn.getId().toString(),
@@ -184,7 +200,7 @@ public class LedgerService {
         List<LedgerEntry> reversalEntries = new ArrayList<>(originalEntries.size());
         for (LedgerEntry orig : originalEntries) {
             long revAmount = -orig.getAmount();
-            long currentBalance = ledgerRepository.getBalanceAtTime(orig.getAccountId(), Instant.now()).orElse(0L);
+            long currentBalance = ledgerRepository.getBalanceForUpdate(orig.getAccountId()).orElse(0L);
             long balanceAfter = currentBalance + revAmount;
 
             reversalEntries.add(new LedgerEntry(
@@ -197,7 +213,16 @@ public class LedgerService {
         }
 
         DoubleEntryFactory.validate(reversalEntries);
-        ledgerRepository.createTransaction(reversalTxn, reversalEntries);
+        try {
+            ledgerRepository.createTransaction(reversalTxn, reversalEntries);
+        } catch (PayFlowException e) {
+            Optional<LedgerTransaction> concurrentReversal = ledgerRepository.findByIdempotencyKey(reversalKey);
+            if (concurrentReversal.isPresent()) {
+                log.info("Idempotent replay detected during concurrent race for reversal key: {}", reversalKey);
+                return new PostTransactionResult(concurrentReversal.get(), true);
+            }
+            throw e;
+        }
 
         Map<String, Object> eventPayload = Map.of(
                 "reversalTransactionId", reversalTxn.getId().toString(),

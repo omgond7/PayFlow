@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +46,9 @@ public class GrpcClientsResilienceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(accountStub.withDeadlineAfter(any(Long.class), any())).thenReturn(accountStub);
+        lenient().when(ledgerStub.withDeadlineAfter(any(Long.class), any())).thenReturn(ledgerStub);
+
         accountClient = new AccountServiceGrpcClient(accountStub);
         ledgerClient = new LedgerServiceGrpcClient(ledgerStub);
 

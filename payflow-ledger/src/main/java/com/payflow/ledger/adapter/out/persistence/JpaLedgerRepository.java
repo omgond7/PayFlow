@@ -72,8 +72,16 @@ public class JpaLedgerRepository implements LedgerRepository {
     }
 
     @Override
+    @Transactional
+    public Optional<Long> getBalanceForUpdate(UUID accountId) {
+        List<LedgerEntry> entries = entryRepository.findLatestForUpdate(accountId, PageRequest.of(0, 1));
+        return entries.isEmpty() ? Optional.empty() : Optional.of(entries.get(0).getBalanceAfter());
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<LedgerEntry> findEntriesByTransactionId(UUID transactionId) {
         return entryRepository.findByTransactionId(transactionId);
     }
 }
+

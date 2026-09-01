@@ -14,15 +14,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Outbound gRPC client connecting Payment Service to Account Service.
- * Wrapped with Resilience4j @CircuitBreaker and @Retry for enterprise-grade fault tolerance.
+ * Wrapped with Resilience4j @CircuitBreaker and @Retry for enterprise-grade fault tolerance,
+ * and passes native gRPC deadlines to prevent socket hangs and thread starvation.
  */
 @Service
 public class AccountServiceGrpcClient implements AccountServicePort {
 
     private static final Logger log = LoggerFactory.getLogger(AccountServiceGrpcClient.class);
+    private static final long GRPC_DEADLINE_SECONDS = 30L;
 
     @GrpcClient("account-service")
     private AccountServiceGrpc.AccountServiceBlockingStub accountStub;
@@ -45,7 +48,7 @@ public class AccountServiceGrpcClient implements AccountServicePort {
                 .setAmount(amount)
                 .setCurrency(currency)
                 .build();
-        accountStub.holdFunds(request);
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).holdFunds(request);
     }
 
     @Override
@@ -57,7 +60,7 @@ public class AccountServiceGrpcClient implements AccountServicePort {
                 .setAccountId(accountId.toString())
                 .setPaymentId(paymentId.toString())
                 .build();
-        accountStub.releaseFunds(request);
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).releaseFunds(request);
     }
 
     @Override
@@ -71,7 +74,7 @@ public class AccountServiceGrpcClient implements AccountServicePort {
                 .setAmount(amount)
                 .setCurrency(currency)
                 .build();
-        accountStub.debitAccount(request);
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).debitAccount(request);
     }
 
     @Override
@@ -83,6 +86,7 @@ public class AccountServiceGrpcClient implements AccountServicePort {
                 .setAccountId(accountId.toString())
                 .setPaymentId(paymentId.toString())
                 .build();
-        accountStub.reverseDebit(request);
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).reverseDebit(request);
     }
 }
+

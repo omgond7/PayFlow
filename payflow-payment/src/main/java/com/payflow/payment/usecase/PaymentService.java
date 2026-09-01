@@ -104,7 +104,17 @@ public class PaymentService {
             payment.setMetadata(metadata.trim());
         }
 
-        Payment savedPayment = paymentRepository.save(payment);
+        Payment savedPayment;
+        try {
+            savedPayment = paymentRepository.save(payment);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            Optional<Payment> concurrent = paymentRepository.findByIdempotencyKey(normalizedKey);
+            if (concurrent.isPresent()) {
+                log.info("Idempotent replay detected during concurrent race for payment key: {}", normalizedKey);
+                return concurrent.get();
+            }
+            throw e;
+        }
 
         Map<String, Object> eventPayload = Map.of(
                 "paymentId", savedPayment.getId().toString(),

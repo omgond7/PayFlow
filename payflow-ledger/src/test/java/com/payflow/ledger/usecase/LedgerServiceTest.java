@@ -56,8 +56,8 @@ public class LedgerServiceTest {
     @DisplayName("postTransaction: successfully writes double-entry transaction and outbox event")
     void testPostTransaction_Success() {
         when(ledgerRepository.findByIdempotencyKey("idem-100")).thenReturn(Optional.empty());
-        when(ledgerRepository.getBalanceAtTime(eq(sourceAccountId), any(Instant.class))).thenReturn(Optional.of(10000L));
-        when(ledgerRepository.getBalanceAtTime(eq(destAccountId), any(Instant.class))).thenReturn(Optional.of(5000L));
+        when(ledgerRepository.getBalanceForUpdate(sourceAccountId)).thenReturn(Optional.of(10000L));
+        when(ledgerRepository.getBalanceForUpdate(destAccountId)).thenReturn(Optional.of(5000L));
 
         PostTransactionResult result = ledgerService.postTransaction(
                 paymentId, sourceAccountId, destAccountId, 2000L, "INR", "idem-100", "Payment test"
@@ -113,6 +113,8 @@ public class LedgerServiceTest {
         when(ledgerRepository.findByIdempotencyKey(expectedReversalKey)).thenReturn(Optional.empty());
         when(ledgerRepository.findByIdempotencyKey(originalKey)).thenReturn(Optional.of(originalTxn));
         when(ledgerRepository.findEntriesByTransactionId(originalTxnId)).thenReturn(List.of(entry1, entry2));
+        when(ledgerRepository.getBalanceForUpdate(sourceAccountId)).thenReturn(Optional.of(7500L));
+        when(ledgerRepository.getBalanceForUpdate(destAccountId)).thenReturn(Optional.of(12500L));
 
         PostTransactionResult result = ledgerService.reverseTransaction(paymentId, originalKey, "Compensation");
 

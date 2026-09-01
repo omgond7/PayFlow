@@ -56,6 +56,15 @@ public interface LedgerRepository {
     Optional<Long> getBalanceAtTime(UUID accountId, Instant at);
 
     /**
+     * Retrieves the latest balance for an account while acquiring a pessimistic write lock
+     * on the latest ledger entry, serializing concurrent writes to this account's balance.
+     *
+     * @param accountId Account UUID
+     * @return Optional containing current balance if entries exist, or empty if brand new
+     */
+    Optional<Long> getBalanceForUpdate(UUID accountId);
+
+    /**
      * Finds all ledger entries belonging to a specific transaction.
      *
      * @param transactionId Transaction UUID
@@ -63,3 +72,4 @@ public interface LedgerRepository {
      */
     List<LedgerEntry> findEntriesByTransactionId(UUID transactionId);
 }
+

@@ -17,6 +17,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +30,8 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -38,7 +41,7 @@ import java.util.concurrent.TimeoutException;
  * reverse compensation on failures, state machine transition management, and telemetry.
  */
 @Service
-public class SagaOrchestrator {
+public class SagaOrchestrator implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SagaOrchestrator.class);
     private static final long STEP_TIMEOUT_SECONDS = 30L;
@@ -49,6 +52,7 @@ public class SagaOrchestrator {
     private final LedgerServicePort ledgerServicePort;
     private final PaymentStateMachineFactory stateMachineFactory;
     private final MeterRegistry meterRegistry;
+    private final ExecutorService sagaExecutor;
 
     @Autowired
     public SagaOrchestrator(
@@ -64,11 +68,21 @@ public class SagaOrchestrator {
         this.ledgerServicePort = Objects.requireNonNull(ledgerServicePort, "ledgerServicePort must not be null");
         this.stateMachineFactory = Objects.requireNonNull(stateMachineFactory, "stateMachineFactory must not be null");
         this.meterRegistry = meterRegistry;
+        this.sagaExecutor = Executors.newFixedThreadPool(
+                Math.max(4, Runtime.getRuntime().availableProcessors() * 2),
+                r -> {
+                    Thread t = new Thread(r);
+                    t.setName("saga-orchestrator-" + t.getId());
+                    t.setDaemon(true);
+                    return t;
+                }
+        );
     }
 
     /**
      * Executes the 5 forward saga steps for a payment in strict sequence.
      * If any step fails or times out, triggers reverse compensation.
+     * Skips already completed steps if recovering from partial execution.
      *
      * @param payment the Payment domain entity to process
      * @return the resulting Payment entity in either COMPLETED or COMPENSATED/FAILED state
@@ -81,6 +95,11 @@ public class SagaOrchestrator {
         List<SagaStep> steps = initializeOrLoadSteps(payment);
 
         for (SagaStep step : steps) {
+            if (step.getStatus() == StepStatus.COMPLETED) {
+                log.info("Saga step {} already COMPLETED for payment {}, skipping", step.getStepName(), payment.getId());
+                continue;
+            }
+
             long startTime = System.currentTimeMillis();
             try {
                 executeStep(payment, step);
@@ -279,7 +298,7 @@ public class SagaOrchestrator {
                 }
                 throw new RuntimeException(e);
             }
-        });
+        }, sagaExecutor);
 
         try {
             return future.orTimeout(STEP_TIMEOUT_SECONDS, TimeUnit.SECONDS).get();
@@ -333,4 +352,21 @@ public class SagaOrchestrator {
             }
         }
     }
+
+    @Override
+    public void destroy() {
+        if (sagaExecutor != null && !sagaExecutor.isShutdown()) {
+            log.info("Shutting down SagaOrchestrator dedicated thread pool");
+            sagaExecutor.shutdown();
+            try {
+                if (!sagaExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                    sagaExecutor.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                sagaExecutor.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
 }
+

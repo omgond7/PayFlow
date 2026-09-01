@@ -189,4 +189,33 @@ public class SagaOrchestratorTest {
         verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
         verify(accountServicePort).releaseFunds(sourceAccountId, paymentId);
     }
+
+    @Test
+    @DisplayName("executePayment: skips already COMPLETED steps on recovery / redelivery")
+    void testExecutePayment_SkipsCompletedSteps() {
+        Payment payment = new Payment(paymentId, "idem-105", sourceAccountId, destAccountId, 5000L, "INR", "Recovery");
+        payment.setStatus(PaymentStatus.DEBITING);
+
+        // Seed steps where VALIDATE and HOLD are already COMPLETED
+        SagaStep step1 = new SagaStep(paymentId, StepName.VALIDATE, 1);
+        step1.complete();
+        SagaStep step2 = new SagaStep(paymentId, StepName.HOLD, 2);
+        step2.complete();
+        SagaStep step3 = new SagaStep(paymentId, StepName.DEBIT, 3);
+        SagaStep step4 = new SagaStep(paymentId, StepName.CREDIT, 4);
+        SagaStep step5 = new SagaStep(paymentId, StepName.CONFIRM, 5);
+
+        when(sagaStepRepository.findByPaymentId(paymentId)).thenReturn(List.of(step1, step2, step3, step4, step5));
+
+        Payment result = sagaOrchestrator.executePayment(payment);
+
+        assertEquals(PaymentStatus.COMPLETED, result.getStatus());
+
+        // Step 2 was already COMPLETED, so holdFunds should not be invoked again
+        verify(accountServicePort, never()).holdFunds(any(), any(), anyLong(), anyString());
+        // Step 3 and 4 should be executed
+        verify(accountServicePort).debitAccount(sourceAccountId, paymentId, 5000L, "INR");
+        verify(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-105");
+    }
 }
+
