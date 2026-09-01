@@ -118,7 +118,8 @@ public class SagaOrchestrator implements DisposableBean {
 
                 payment.sendEvent(PaymentEvent.FAIL);
                 payment.setErrorMessage(errorMsg);
-                paymentRepository.save(payment);
+                Payment savedFail = paymentRepository.save(payment);
+                if (savedFail != null) payment.setVersion(savedFail.getVersion());
 
                 return compensate(payment, step.getStepOrder());
             }
@@ -143,7 +144,8 @@ public class SagaOrchestrator implements DisposableBean {
         }
 
         payment.sendEvent(PaymentEvent.START_COMPENSATION);
-        paymentRepository.save(payment);
+        Payment savedStart = paymentRepository.save(payment);
+        if (savedStart != null) payment.setVersion(savedStart.getVersion());
 
         List<SagaStep> allSteps = sagaStepRepository.findByPaymentId(payment.getId());
         List<SagaStep> compensableSteps = allSteps.stream()
@@ -179,6 +181,7 @@ public class SagaOrchestrator implements DisposableBean {
         payment.sendEvent(PaymentEvent.COMPENSATED);
         payment.setCompletedAt(Instant.now());
         Payment savedPayment = paymentRepository.save(payment);
+        if (savedPayment != null) payment.setVersion(savedPayment.getVersion());
 
         log.warn("Payment {} compensation workflow finished with status {}", savedPayment.getId(), savedPayment.getStatus());
         return savedPayment;
