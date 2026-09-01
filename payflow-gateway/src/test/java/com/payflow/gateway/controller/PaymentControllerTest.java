@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.payflow.gateway.client.PaymentGrpcClient;
 import com.payflow.gateway.dto.CreatePaymentRequestDto;
 import com.payflow.gateway.error.GatewayExceptionHandler;
+import com.payflow.gateway.security.JwtAuthenticationFilter;
+import com.payflow.gateway.security.JwtTokenProvider;
 import com.payflow.payment.v1.PaymentResponse;
 import com.payflow.payment.v1.PaymentStatus;
 import io.grpc.Status;
@@ -11,6 +13,7 @@ import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -31,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PaymentController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GatewayExceptionHandler.class)
 public class PaymentControllerTest {
 
@@ -39,6 +43,12 @@ public class PaymentControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @MockBean
     private PaymentGrpcClient paymentGrpcClient;

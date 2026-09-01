@@ -7,11 +7,14 @@ import com.payflow.account.v1.AccountType;
 import com.payflow.gateway.client.AccountGrpcClient;
 import com.payflow.gateway.dto.CreateAccountRequestDto;
 import com.payflow.gateway.error.GatewayExceptionHandler;
+import com.payflow.gateway.security.JwtAuthenticationFilter;
+import com.payflow.gateway.security.JwtTokenProvider;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -32,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AccountController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GatewayExceptionHandler.class)
 public class AccountControllerTest {
 
@@ -40,6 +44,12 @@ public class AccountControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @MockBean
     private AccountGrpcClient accountGrpcClient;

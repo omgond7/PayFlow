@@ -3,6 +3,8 @@ package com.payflow.gateway.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.payflow.gateway.client.LedgerGrpcClient;
 import com.payflow.gateway.error.GatewayExceptionHandler;
+import com.payflow.gateway.security.JwtAuthenticationFilter;
+import com.payflow.gateway.security.JwtTokenProvider;
 import com.payflow.ledger.v1.GetBalanceAtTimeResponse;
 import com.payflow.ledger.v1.GetEntriesResponse;
 import com.payflow.ledger.v1.LedgerEntryItem;
@@ -11,6 +13,7 @@ import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -28,11 +31,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(LedgerController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GatewayExceptionHandler.class)
 public class LedgerControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @MockBean
     private LedgerGrpcClient ledgerGrpcClient;
