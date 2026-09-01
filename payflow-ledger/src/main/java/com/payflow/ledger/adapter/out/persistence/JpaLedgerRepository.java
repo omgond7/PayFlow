@@ -70,4 +70,10 @@ public class JpaLedgerRepository implements LedgerRepository {
         List<Long> balances = entryRepository.findBalanceAtTime(accountId, at, PageRequest.of(0, 1));
         return balances.isEmpty() ? Optional.empty() : Optional.of(balances.get(0));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LedgerEntry> findEntriesByTransactionId(UUID transactionId) {
+        return entryRepository.findByTransactionId(transactionId);
+    }
 }

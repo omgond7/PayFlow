@@ -25,4 +25,6 @@ public interface SpringDataLedgerEntryRepository extends JpaRepository<LedgerEnt
             "WHERE le.accountId = :accountId AND le.createdAt <= :at " +
             "ORDER BY le.createdAt DESC, le.id DESC")
     List<Long> findBalanceAtTime(@Param("accountId") UUID accountId, @Param("at") Instant at, Pageable pageable);
+
+    List<LedgerEntry> findByTransactionId(UUID transactionId);
 }

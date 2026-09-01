@@ -54,4 +54,12 @@ public interface LedgerRepository {
      * @return Optional containing historical balance if entries exist
      */
     Optional<Long> getBalanceAtTime(UUID accountId, Instant at);
+
+    /**
+     * Finds all ledger entries belonging to a specific transaction.
+     *
+     * @param transactionId Transaction UUID
+     * @return List of LedgerEntry records
+     */
+    List<LedgerEntry> findEntriesByTransactionId(UUID transactionId);
 }
