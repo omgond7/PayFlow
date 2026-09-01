@@ -34,4 +34,12 @@ public interface SagaStepRepository {
      * @return List of SagaStep instances
      */
     List<SagaStep> findByPaymentId(UUID paymentId);
+
+    /**
+     * Saves or updates a saga step entity.
+     *
+     * @param step SagaStep entity
+     * @return Saved SagaStep entity
+     */
+    SagaStep save(SagaStep step);
 }

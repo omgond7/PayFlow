@@ -43,4 +43,10 @@ public class JpaSagaStepRepository implements SagaStepRepository {
     public List<SagaStep> findByPaymentId(UUID paymentId) {
         return repository.findByPaymentIdOrderByStepOrderAsc(paymentId);
     }
+
+    @Override
+    @Transactional
+    public SagaStep save(SagaStep step) {
+        return repository.save(step);
+    }
 }
