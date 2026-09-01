@@ -28,9 +28,15 @@ public class JpaAccountRepository implements AccountRepository {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public Optional<Account> findById(UUID id) {
         return repository.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public Optional<Account> findByIdForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id);
     }
 
     @Override

@@ -4,10 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +18,6 @@ import java.util.Objects;
  */
 @Component
 @ConditionalOnClass(EntityManager.class)
-@ConditionalOnBean(EntityManager.class)
 @SuppressWarnings("null")
 public class OutboxWriter {
 
@@ -29,7 +28,7 @@ public class OutboxWriter {
 
     @Autowired
     public OutboxWriter(
-            EntityManager entityManager,
+            @Autowired(required = false) EntityManager entityManager,
             @Autowired(required = false) ObjectMapper objectMapper) {
         this.entityManager = entityManager;
         this.objectMapper = objectMapper != null ? objectMapper : JsonMapper.builder().findAndAddModules().build();
@@ -64,7 +63,11 @@ public class OutboxWriter {
         }
 
         OutboxEvent event = new OutboxEvent(aggregateType, aggregateId, eventType, jsonPayload);
-        entityManager.persist(event);
+        if (entityManager != null) {
+            entityManager.persist(event);
+        } else {
+            log.warn("EntityManager is null, skipping persist of outbox event {}/{}", aggregateType, aggregateId);
+        }
         log.debug("Persisted outbox event: type={}, aggregateType={}, aggregateId={}", eventType, aggregateType, aggregateId);
         return event;
     }

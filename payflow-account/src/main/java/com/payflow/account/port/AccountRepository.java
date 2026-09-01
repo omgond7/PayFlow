@@ -20,12 +20,20 @@ public interface AccountRepository {
     Account save(Account account);
 
     /**
-     * Finds an account by its unique primary key ID.
+     * Finds an account by its unique primary key ID (read-only, no lock).
      *
      * @param id Account UUID
      * @return Optional containing Account if found
      */
     Optional<Account> findById(UUID id);
+
+    /**
+     * Finds an account by its unique primary key ID acquiring a pessimistic write lock (FOR UPDATE).
+     *
+     * @param id Account UUID
+     * @return Optional containing Account if found
+     */
+    Optional<Account> findByIdForUpdate(UUID id);
 
     /**
      * Finds an account by owner, currency and account type.

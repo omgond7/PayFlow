@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package payflow.ledger.v1;
+
+option java_multiple_files = true;
+option java_package = "com.payflow.ledger.v1";
+option java_outer_classname = "LedgerProto";
+
+service LedgerService {
+  rpc PostTransaction(PostTransactionRequest) returns (PostTransactionResponse);
+  rpc ReverseTransaction(ReverseTransactionRequest) returns (ReverseTransactionResponse);
+  rpc GetEntries(GetEntriesRequest) returns (GetEntriesResponse);
+  rpc GetBalanceAtTime(GetBalanceAtTimeRequest) returns (GetBalanceAtTimeResponse);
+}
+
+message PostTransactionRequest {
+  string payment_id = 1;
+  string source_account_id = 2;
+  string dest_account_id = 3;
+  int64 amount = 4;
+  string currency = 5;
+  string idempotency_key = 6;
+  string description = 7;
+}
+
+message PostTransactionResponse {
+  string transaction_id = 1;
+  string payment_id = 2;
+  string idempotency_key = 3;
+  string created_at = 4;
+  bool is_idempotent_replay = 5;
+}
+
+message ReverseTransactionRequest {
+  string payment_id = 1;
+  string idempotency_key = 2;
+  string description = 3;
+}
+
+message ReverseTransactionResponse {
+  string transaction_id = 1;
+  string payment_id = 2;
+  string idempotency_key = 3;
+  string created_at = 4;
+  bool is_idempotent_replay = 5;
+}
+
+message GetEntriesRequest {
+  string account_id = 1;
+  int32 limit = 2;
+}
+
+message LedgerEntryItem {
+  int64 id = 1;
+  string transaction_id = 2;
+  string account_id = 3;
+  int64 amount = 4;
+  string currency = 5;
+  int64 balance_after = 6;
+  string created_at = 7;
+}
+
+message GetEntriesResponse {
+  string account_id = 1;
+  repeated LedgerEntryItem entries = 2;
+}
+
+message GetBalanceAtTimeRequest {
+  string account_id = 1;
+  string at = 2; // ISO-8601 UTC timestamp string
+}
+
+message GetBalanceAtTimeResponse {
+  string account_id = 1;
+  int64 balance = 2;
+  bool found = 3;
+  string at = 4;
+}

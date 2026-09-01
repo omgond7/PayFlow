@@ -127,6 +127,8 @@ public class AccountTest {
         assertNotNull(saveAcc);
         Method findByIdAcc = AccountRepository.class.getMethod("findById", UUID.class);
         assertNotNull(findByIdAcc);
+        Method findByIdForUpdate = AccountRepository.class.getMethod("findByIdForUpdate", UUID.class);
+        assertNotNull(findByIdForUpdate);
         Method updateBalance = AccountRepository.class.getMethod("updateBalance", UUID.class, long.class, int.class);
         assertNotNull(updateBalance);
 

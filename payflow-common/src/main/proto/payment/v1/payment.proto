@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package payflow.payment.v1;
+
+option java_multiple_files = true;
+option java_package = "com.payflow.payment.v1";
+option java_outer_classname = "PaymentProto";
+
+service PaymentService {
+  rpc CreatePayment(CreatePaymentRequest) returns (PaymentResponse);
+  rpc GetPayment(GetPaymentRequest) returns (PaymentResponse);
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_CREATED = 1;
+  PAYMENT_STATUS_VALIDATING = 2;
+  PAYMENT_STATUS_HOLDING = 3;
+  PAYMENT_STATUS_DEBITING = 4;
+  PAYMENT_STATUS_CREDITING = 5;
+  PAYMENT_STATUS_CONFIRMING = 6;
+  PAYMENT_STATUS_COMPLETED = 7;
+  PAYMENT_STATUS_FAILED = 8;
+  PAYMENT_STATUS_COMPENSATING = 9;
+  PAYMENT_STATUS_COMPENSATED = 10;
+}
+
+message CreatePaymentRequest {
+  string idempotency_key = 1;
+  string source_account_id = 2;
+  string dest_account_id = 3;
+  int64 amount = 4;
+  string currency = 5;
+  string description = 6;
+  string metadata = 7;
+}
+
+message GetPaymentRequest {
+  string payment_id = 1;
+}
+
+message PaymentResponse {
+  string payment_id = 1;
+  string idempotency_key = 2;
+  string source_account_id = 3;
+  string dest_account_id = 4;
+  int64 amount = 5;
+  string currency = 6;
+  PaymentStatus status = 7;
+  string description = 8;
+  string error_message = 9;
+  string created_at = 10;
+  string updated_at = 11;
+  string completed_at = 12;
+  int32 version = 13;
+}

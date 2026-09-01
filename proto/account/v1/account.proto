@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package payflow.account.v1;
+
+option java_multiple_files = true;
+option java_package = "com.payflow.account.v1";
+option java_outer_classname = "AccountProto";
+
+service AccountService {
+  rpc CreateAccount(CreateAccountRequest) returns (AccountResponse);
+  rpc GetAccount(GetAccountRequest) returns (AccountResponse);
+  rpc HoldFunds(HoldFundsRequest) returns (HoldFundsResponse);
+  rpc ReleaseFunds(ReleaseFundsRequest) returns (ReleaseFundsResponse);
+  rpc DebitAccount(DebitAccountRequest) returns (DebitAccountResponse);
+  rpc ReverseDebit(ReverseDebitRequest) returns (ReverseDebitResponse);
+}
+
+enum AccountType {
+  ACCOUNT_TYPE_UNSPECIFIED = 0;
+  ACCOUNT_TYPE_USER = 1;
+  ACCOUNT_TYPE_MERCHANT = 2;
+  ACCOUNT_TYPE_SYSTEM = 3;
+  ACCOUNT_TYPE_ESCROW = 4;
+}
+
+enum AccountStatus {
+  ACCOUNT_STATUS_UNSPECIFIED = 0;
+  ACCOUNT_STATUS_ACTIVE = 1;
+  ACCOUNT_STATUS_SUSPENDED = 2;
+  ACCOUNT_STATUS_CLOSED = 3;
+}
+
+enum HoldStatus {
+  HOLD_STATUS_UNSPECIFIED = 0;
+  HOLD_STATUS_ACTIVE = 1;
+  HOLD_STATUS_CAPTURED = 2;
+  HOLD_STATUS_RELEASED = 3;
+  HOLD_STATUS_EXPIRED = 4;
+}
+
+message CreateAccountRequest {
+  string owner_id = 1;
+  AccountType account_type = 2;
+  string currency = 3;
+  int64 initial_balance = 4;
+}
+
+message GetAccountRequest {
+  string account_id = 1;
+}
+
+message AccountResponse {
+  string account_id = 1;
+  string owner_id = 2;
+  AccountType account_type = 3;
+  string currency = 4;
+  int64 balance = 5;
+  int64 available_balance = 6;
+  AccountStatus status = 7;
+  string created_at = 8;
+  string updated_at = 9;
+  int32 version = 10;
+}
+
+message HoldFundsRequest {
+  string account_id = 1;
+  string payment_id = 2;
+  int64 amount = 3;
+  string currency = 4;
+}
+
+message HoldFundsResponse {
+  string hold_id = 1;
+  string account_id = 2;
+  string payment_id = 3;
+  int64 amount = 4;
+  HoldStatus status = 5;
+  string expires_at = 6;
+  string created_at = 7;
+}
+
+message ReleaseFundsRequest {
+  string account_id = 1;
+  string payment_id = 2;
+}
+
+message ReleaseFundsResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message DebitAccountRequest {
+  string account_id = 1;
+  string payment_id = 2;
+  int64 amount = 3;
+  string currency = 4;
+}
+
+message DebitAccountResponse {
+  bool success = 1;
+  int64 new_balance = 2;
+}
+
+message ReverseDebitRequest {
+  string account_id = 1;
+  string payment_id = 2;
+}
+
+message ReverseDebitResponse {
+  bool success = 1;
+  int64 new_balance = 2;
+}

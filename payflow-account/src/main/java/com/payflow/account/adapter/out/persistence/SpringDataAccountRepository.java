@@ -19,10 +19,9 @@ import java.util.UUID;
 @Repository
 public interface SpringDataAccountRepository extends JpaRepository<Account, UUID> {
 
-    @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.id = :id")
-    Optional<Account> findById(@Param("id") UUID id);
+    Optional<Account> findByIdForUpdate(@Param("id") UUID id);
 
     Optional<Account> findByOwnerIdAndCurrencyAndAccountType(UUID ownerId, String currency, AccountType accountType);
 

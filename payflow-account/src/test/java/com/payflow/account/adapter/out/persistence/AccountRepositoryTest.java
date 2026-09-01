@@ -45,7 +45,7 @@ public class AccountRepositoryTest {
     private TestEntityManager entityManager;
 
     @Test
-    @DisplayName("save persists account and findById with pessimistic lock retrieves it")
+    @DisplayName("save persists account and findById retrieves it without locking")
     void testSaveAndFindById() {
         Account account = new Account(
                 UUID.randomUUID(),
@@ -62,6 +62,29 @@ public class AccountRepositoryTest {
         Optional<Account> found = accountRepository.findById(saved.getId());
         assertTrue(found.isPresent());
         assertEquals(5000L, found.get().getBalance());
+        assertEquals(AccountType.USER, found.get().getAccountType());
+        assertEquals(AccountStatus.ACTIVE, found.get().getStatus());
+        assertEquals(1, found.get().getVersion());
+    }
+
+    @Test
+    @DisplayName("findByIdForUpdate retrieves account with pessimistic write lock")
+    void testFindByIdForUpdate() {
+        Account account = new Account(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                AccountType.USER,
+                "INR",
+                7500L
+        );
+
+        Account saved = accountRepository.save(account);
+        entityManager.flush();
+        entityManager.clear();
+
+        Optional<Account> found = accountRepository.findByIdForUpdate(saved.getId());
+        assertTrue(found.isPresent());
+        assertEquals(7500L, found.get().getBalance());
         assertEquals(AccountType.USER, found.get().getAccountType());
         assertEquals(AccountStatus.ACTIVE, found.get().getStatus());
         assertEquals(1, found.get().getVersion());
