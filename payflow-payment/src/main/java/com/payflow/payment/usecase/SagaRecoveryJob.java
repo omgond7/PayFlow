@@ -24,6 +24,7 @@ public class SagaRecoveryJob {
 
     private final SagaRecoveryService sagaRecoveryService;
     private final Duration stuckThreshold;
+    private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     @Autowired
     public SagaRecoveryJob(
@@ -39,11 +40,16 @@ public class SagaRecoveryJob {
 
     /**
      * Scheduled job execution every 60 seconds (default).
+     * Protected against overlapping executions with atomic lock.
      *
      * @return the number of recovered payments in this cycle
      */
     @Scheduled(fixedDelayString = "${payflow.saga.recovery.interval-ms:60000}")
     public int runRecovery() {
+        if (!running.compareAndSet(false, true)) {
+            log.warn("Previous SagaRecoveryJob execution is still in progress. Skipping this cycle.");
+            return 0;
+        }
         log.debug("Executing scheduled SagaRecoveryJob with stuck threshold: {}", stuckThreshold);
         try {
             int recovered = sagaRecoveryService.recoverStuckPayments(stuckThreshold);
@@ -54,6 +60,8 @@ public class SagaRecoveryJob {
         } catch (Exception ex) {
             log.error("Error occurred during SagaRecoveryJob execution", ex);
             return 0;
+        } finally {
+            running.set(false);
         }
     }
 

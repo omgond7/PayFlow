@@ -21,7 +21,8 @@ RESET='\033[0m'
 
 BOOTSTRAP_SERVERS="${KAFKA_BOOTSTRAP_SERVERS:-localhost:9092}"
 PARTITIONS="${PARTITIONS:-6}"
-REPLICATION_FACTOR="${REPLICATION_FACTOR:-1}"
+REPLICATION_FACTOR="${REPLICATION_FACTOR:-3}"
+MIN_INSYNC_REPLICAS="${MIN_INSYNC_REPLICAS:-2}"
 RETENTION_MS="${RETENTION_MS:-604800000}" # 7 days (7 * 24 * 60 * 60 * 1000)
 
 TOPICS=(
@@ -32,7 +33,7 @@ TOPICS=(
 )
 
 echo -e "${BLUE}${BOLD}================================================================${RESET}"
-echo -e "${BLUE}${BOLD} PayFlow — Kafka Topic Provisioning (Partitions: ${PARTITIONS}, Replicas: ${REPLICATION_FACTOR})${RESET}"
+echo -e "${BLUE}${BOLD} PayFlow — Kafka Topic Provisioning (Partitions: ${PARTITIONS}, Replicas: ${REPLICATION_FACTOR}, Min ISR: ${MIN_INSYNC_REPLICAS})${RESET}"
 echo -e "${BLUE}${BOLD}================================================================${RESET}"
 
 # Determine Kafka command runner (native CLI or Docker container)
@@ -53,7 +54,7 @@ if [[ -z "${KAFKA_EXEC}" ]]; then
   if [[ "${1:-}" == "--dry-run" || "${1:-}" == "--help" ]]; then
     echo -e "${YELLOW}[DRY-RUN] No active Kafka CLI or container detected. Simulating topic definitions:${RESET}"
     for topic in "${TOPICS[@]}"; do
-      echo -e "  ${GREEN}✓${RESET} Topic: ${BOLD}${topic}${RESET} | Partitions: ${PARTITIONS} | Replication: ${REPLICATION_FACTOR} | Retention: ${RETENTION_MS}ms"
+      echo -e "  ${GREEN}✓${RESET} Topic: ${BOLD}${topic}${RESET} | Partitions: ${PARTITIONS} | Replication: ${REPLICATION_FACTOR} | Min ISR: ${MIN_INSYNC_REPLICAS} | Retention: ${RETENTION_MS}ms"
     done
     echo -e "${GREEN}Dry-run completed successfully.${RESET}"
     exit 0
@@ -80,14 +81,25 @@ for TOPIC in "${TOPICS[@]}"; do
     echo -e "  ${GREEN}✓${RESET} Topic '${BOLD}${TOPIC}${RESET}' configured with ${PARTITIONS} partitions."
   else
     echo -e "  ${BLUE}[CREATING]${RESET} Topic '${BOLD}${TOPIC}${RESET}' with ${PARTITIONS} partitions and replication factor ${REPLICATION_FACTOR}..."
-    ${KAFKA_EXEC} --create \
+    # Try creating with configured replication factor and min ISR
+    if ! ${KAFKA_EXEC} --create \
       --topic "${TOPIC}" \
       --partitions "${PARTITIONS}" \
       --replication-factor "${REPLICATION_FACTOR}" \
       --config retention.ms="${RETENTION_MS}" \
-      --config min.insync.replicas=1 \
+      --config min.insync.replicas="${MIN_INSYNC_REPLICAS}" \
       --config cleanup.policy=delete \
-      --if-not-exists
+      --if-not-exists 2>/dev/null; then
+        echo -e "  ${YELLOW}[DEV FALLBACK]${RESET} Cluster has fewer brokers than ${REPLICATION_FACTOR}. Falling back to single-node dev replication factor..."
+        ${KAFKA_EXEC} --create \
+          --topic "${TOPIC}" \
+          --partitions "${PARTITIONS}" \
+          --replication-factor 1 \
+          --config retention.ms="${RETENTION_MS}" \
+          --config min.insync.replicas=1 \
+          --config cleanup.policy=delete \
+          --if-not-exists
+    fi
     echo -e "  ${GREEN}✓${RESET} Topic '${BOLD}${TOPIC}${RESET}' created successfully."
   fi
 done

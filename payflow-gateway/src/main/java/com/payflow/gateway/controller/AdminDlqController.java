@@ -6,8 +6,9 @@ import com.payflow.gateway.dto.DlqMessageResponseDto;
 import com.payflow.gateway.dto.DlqReprocessResponseDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,25 +16,26 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Admin REST endpoints for inspecting Dead Letter Queue poison-pill messages
  * and triggering operational replay / reprocessing into Apache Kafka.
+ * Protected by Spring Security requiring ROLE_ADMIN authority.
  */
 @RestController
 @RequestMapping("/admin/dlq")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminDlqController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminDlqController.class);
 
     private final DlqService dlqService;
 
-    @Autowired
-    public AdminDlqController(@Autowired(required = false) DlqService dlqService) {
-        this.dlqService = dlqService;
+    public AdminDlqController(DlqService dlqService) {
+        this.dlqService = Objects.requireNonNull(dlqService, "dlqService must not be null");
     }
 
     /**
@@ -46,10 +48,6 @@ public class AdminDlqController {
     public ResponseEntity<List<DlqMessageResponseDto>> listDlqMessages(
             @RequestParam(defaultValue = "100") int limit,
             @RequestParam(defaultValue = "true") boolean unprocessedOnly) {
-        if (dlqService == null) {
-            return ResponseEntity.ok(Collections.emptyList());
-        }
-
         List<DlqMessage> messages = unprocessedOnly
                 ? dlqService.listUnprocessed(limit)
                 : dlqService.listAll(limit);
@@ -69,10 +67,6 @@ public class AdminDlqController {
     @PostMapping("/{id}/reprocess")
     public ResponseEntity<DlqReprocessResponseDto> reprocessMessage(@PathVariable("id") Long id) {
         log.info("Admin request to reprocess DLQ message: id={}", id);
-        if (dlqService == null) {
-            return ResponseEntity.status(500).body(new DlqReprocessResponseDto(id, "FAILED", "DlqService not available", null));
-        }
-
         dlqService.reprocessMessage(id);
         return ResponseEntity.ok(DlqReprocessResponseDto.success(id));
     }
@@ -82,7 +76,7 @@ public class AdminDlqController {
      */
     @GetMapping("/count")
     public ResponseEntity<Map<String, Long>> getUnprocessedCount() {
-        long count = dlqService != null ? dlqService.countUnprocessed() : 0L;
+        long count = dlqService.countUnprocessed();
         return ResponseEntity.ok(Map.of("unprocessedCount", count));
     }
 }

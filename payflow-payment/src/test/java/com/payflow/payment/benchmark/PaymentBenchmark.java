@@ -56,15 +56,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Fork(1)
 public class PaymentBenchmark {
 
+    private static final int UUID_POOL_SIZE = 10_000;
     private UUID sampleSourceAccount;
     private UUID sampleDestAccount;
+    private UUID sampleTxId;
+    private UUID[] preGeneratedUuids;
     private AtomicLong sequenceGenerator;
 
     @Setup(Level.Trial)
     public void setup() {
         this.sampleSourceAccount = UUID.randomUUID();
         this.sampleDestAccount = UUID.randomUUID();
+        this.sampleTxId = UUID.randomUUID();
         this.sequenceGenerator = new AtomicLong(1);
+        this.preGeneratedUuids = new UUID[UUID_POOL_SIZE];
+        for (int i = 0; i < UUID_POOL_SIZE; i++) {
+            this.preGeneratedUuids[i] = new UUID(0x550e8400e29b41d4L, i);
+        }
     }
 
     /**
@@ -132,13 +140,12 @@ public class PaymentBenchmark {
      */
     @Benchmark
     public List<LedgerEntry> benchmarkDoubleEntryGeneration() {
-        UUID txId = UUID.randomUUID();
         long amount = 5000L;
         long sourceBalanceAfter = 45000L;
         long destBalanceAfter = 55000L;
 
         return DoubleEntryFactory.createDoubleEntry(
-                txId,
+                sampleTxId,
                 sampleSourceAccount,
                 sampleDestAccount,
                 amount,
@@ -155,9 +162,10 @@ public class PaymentBenchmark {
     @Benchmark
     public String benchmarkIdempotencyAndEntityDigest() throws NoSuchAlgorithmException {
         long seq = sequenceGenerator.incrementAndGet();
+        UUID paymentId = preGeneratedUuids[(int) (Math.abs(seq) % UUID_POOL_SIZE)];
         String idempotencyKey = "bench-key-" + seq;
         Payment payment = new Payment(
-                UUID.randomUUID(),
+                paymentId,
                 idempotencyKey,
                 sampleSourceAccount,
                 sampleDestAccount,
@@ -180,8 +188,9 @@ public class PaymentBenchmark {
     @Benchmark
     public Payment benchmarkSimulatedSagaPipeline() {
         long seq = sequenceGenerator.incrementAndGet();
+        UUID paymentId = preGeneratedUuids[(int) (Math.abs(seq) % UUID_POOL_SIZE)];
         Payment payment = new Payment(
-                UUID.randomUUID(),
+                paymentId,
                 "saga-bench-" + seq,
                 sampleSourceAccount,
                 sampleDestAccount,

@@ -24,8 +24,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.payflow.gateway.error.GatewayExceptionHandler;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+
 @WebMvcTest(AdminDlqController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@Import(GatewayExceptionHandler.class)
+@WithMockUser(roles = "ADMIN")
 public class AdminDlqControllerTest {
 
     @Autowired
