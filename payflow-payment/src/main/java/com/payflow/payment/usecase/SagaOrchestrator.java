@@ -1,11 +1,9 @@
 package com.payflow.payment.usecase;
 
-import com.payflow.common.error.ErrorCode;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.payment.domain.Payment;
 import com.payflow.payment.domain.PaymentEvent;
 import com.payflow.payment.domain.PaymentStateMachineFactory;
-import com.payflow.payment.domain.PaymentStatus;
 import com.payflow.payment.domain.SagaStep;
 import com.payflow.payment.domain.StepName;
 import com.payflow.payment.domain.StepStatus;
@@ -72,7 +70,7 @@ public class SagaOrchestrator implements DisposableBean {
                 Math.max(4, Runtime.getRuntime().availableProcessors() * 2),
                 r -> {
                     Thread t = new Thread(r);
-                    t.setName("saga-orchestrator-" + t.getId());
+                    t.setName("saga-orchestrator-" + t.threadId());
                     t.setDaemon(true);
                     return t;
                 }

@@ -3,7 +3,6 @@ package com.payflow.payment.usecase;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.common.outbox.OutboxWriter;
 import com.payflow.payment.domain.Payment;
-import com.payflow.payment.domain.PaymentStatus;
 import com.payflow.payment.port.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;

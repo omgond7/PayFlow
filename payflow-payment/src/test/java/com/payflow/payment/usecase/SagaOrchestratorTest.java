@@ -2,13 +2,11 @@ package com.payflow.payment.usecase;
 
 import com.payflow.common.error.PayFlowException;
 import com.payflow.payment.domain.Payment;
-import com.payflow.payment.domain.PaymentEvent;
 import com.payflow.payment.domain.PaymentStateMachineConfig;
 import com.payflow.payment.domain.PaymentStateMachineFactory;
 import com.payflow.payment.domain.PaymentStatus;
 import com.payflow.payment.domain.SagaStep;
 import com.payflow.payment.domain.StepName;
-import com.payflow.payment.domain.StepStatus;
 import com.payflow.payment.port.AccountServicePort;
 import com.payflow.payment.port.LedgerServicePort;
 import com.payflow.payment.port.PaymentRepository;
@@ -23,7 +21,6 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +33,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
