@@ -39,6 +39,7 @@ import java.util.concurrent.TimeoutException;
  * reverse compensation on failures, state machine transition management, and telemetry.
  */
 @Service
+@SuppressWarnings("null")
 public class SagaOrchestrator implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SagaOrchestrator.class);
