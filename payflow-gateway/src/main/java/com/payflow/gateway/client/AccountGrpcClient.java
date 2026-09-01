@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 public class AccountGrpcClient {
 
     private static final Logger log = LoggerFactory.getLogger(AccountGrpcClient.class);
-    private static final long GRPC_DEADLINE_SECONDS = 30L;
+    private static final long GRPC_DEADLINE_SECONDS = 10L;
 
     @GrpcClient("account-service")
     private AccountServiceGrpc.AccountServiceBlockingStub accountStub;

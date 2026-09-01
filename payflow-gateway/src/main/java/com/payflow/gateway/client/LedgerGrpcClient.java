@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 public class LedgerGrpcClient {
 
     private static final Logger log = LoggerFactory.getLogger(LedgerGrpcClient.class);
-    private static final long GRPC_DEADLINE_SECONDS = 30L;
+    private static final long GRPC_DEADLINE_SECONDS = 10L;
 
     @GrpcClient("ledger-service")
     private LedgerServiceGrpc.LedgerServiceBlockingStub ledgerStub;

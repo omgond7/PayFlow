@@ -8,20 +8,26 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
 
 /**
- * Filter enforcing high-throughput per-IP token bucket rate limiting (100 req/s per IP).
+ * Filter enforcing high-throughput distributed per-IP rate limiting (100 req/s per IP).
+ * Backed by Redis distributed atomic counters with a bounded in-memory LRU fallback to prevent memory leaks.
  * When the rate limit is exceeded, responds with HTTP 429 Too Many Requests.
  */
 @Component
@@ -29,18 +35,37 @@ import java.util.concurrent.atomic.AtomicLong;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
+    private static final String REDIS_RATE_LIMIT_PREFIX = "payflow:ratelimit:ip:";
+    private static final int MAX_LOCAL_BUCKET_CAPACITY = 5000;
 
     private final int capacity;
     private final double refillRatePerMs;
     private final ObjectMapper objectMapper;
-    private final ConcurrentHashMap<String, TokenBucket> ipBuckets = new ConcurrentHashMap<>();
+    private final Optional<StringRedisTemplate> redisTemplateOpt;
 
+    // Bounded LRU cache to prevent heap exhaustion / memory leaks during local fallback
+    private final Map<String, TokenBucket> localIpBuckets;
+
+    @Autowired
     public RateLimitFilter(
             @Value("${payflow.ratelimit.requests-per-second:100}") int requestsPerSecond,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            @Autowired(required = false) StringRedisTemplate redisTemplate) {
         this.capacity = requestsPerSecond;
         this.refillRatePerMs = (double) requestsPerSecond / 1000.0;
         this.objectMapper = objectMapper;
+        this.redisTemplateOpt = Optional.ofNullable(redisTemplate);
+
+        this.localIpBuckets = Collections.synchronizedMap(new LinkedHashMap<>(128, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, TokenBucket> eldest) {
+                return size() > MAX_LOCAL_BUCKET_CAPACITY;
+            }
+        });
+    }
+
+    public RateLimitFilter(int requestsPerSecond, ObjectMapper objectMapper) {
+        this(requestsPerSecond, objectMapper, null);
     }
 
     @Override
@@ -57,9 +82,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         String clientIp = extractClientIp(request);
-        TokenBucket bucket = ipBuckets.computeIfAbsent(clientIp, k -> new TokenBucket(capacity, refillRatePerMs));
+        boolean allowed = checkRateLimit(clientIp);
 
-        if (bucket.tryConsume()) {
+        if (allowed) {
             filterChain.doFilter(request, response);
         } else {
             log.warn("Rate limit exceeded for client IP: {} on URI: {}", clientIp, uri);
@@ -73,6 +98,30 @@ public class RateLimitFilter extends OncePerRequestFilter {
             );
             response.getWriter().write(objectMapper.writeValueAsString(errorDto));
         }
+    }
+
+    private boolean checkRateLimit(String clientIp) {
+        if (redisTemplateOpt.isPresent()) {
+            try {
+                StringRedisTemplate redisTemplate = redisTemplateOpt.get();
+                long currentSecond = System.currentTimeMillis() / 1000;
+                String redisKey = REDIS_RATE_LIMIT_PREFIX + clientIp + ":" + currentSecond;
+
+                Long count = redisTemplate.opsForValue().increment(redisKey);
+                if (count != null) {
+                    if (count == 1L) {
+                        redisTemplate.expire(redisKey, Duration.ofSeconds(2));
+                    }
+                    return count <= capacity;
+                }
+            } catch (Exception e) {
+                log.warn("Redis rate limit check failed for IP {}: {}. Falling back to bounded local rate limiter.", clientIp, e.getMessage());
+            }
+        }
+
+        // Fallback to bounded local TokenBucket
+        TokenBucket bucket = localIpBuckets.computeIfAbsent(clientIp, k -> new TokenBucket(capacity, refillRatePerMs));
+        return bucket.tryConsume();
     }
 
     private String extractClientIp(HttpServletRequest request) {
@@ -122,3 +171,4 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
     }
 }
+

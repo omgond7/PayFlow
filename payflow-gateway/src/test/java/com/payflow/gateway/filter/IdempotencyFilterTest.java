@@ -122,4 +122,43 @@ public class IdempotencyFilterTest {
         verify(idempotencyManager).store(eq(key), any(CachedResponse.class));
         verify(idempotencyManager).unlock(eq(key), anyString());
     }
+
+    @Test
+    @DisplayName("Cached response replay preserves custom headers and Content-Type")
+    void testCachedResponse_ReplaysHeaders() throws ServletException, IOException {
+        String key = "test-idem-key-headers";
+        byte[] cachedBody = "{\"paymentId\":\"abc-456\"}".getBytes(StandardCharsets.UTF_8);
+        java.util.Map<String, java.util.List<String>> headers = java.util.Map.of(
+                "Content-Type", java.util.List.of("application/json"),
+                "X-Custom-Trace", java.util.List.of("trace-999")
+        );
+        CachedResponse cachedResponse = new CachedResponse(200, cachedBody, headers, Instant.now());
+
+        when(idempotencyManager.check(key)).thenReturn(Optional.of(cachedResponse));
+
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/payments");
+        request.addHeader("Idempotency-Key", key);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        idempotencyFilter.doFilterInternal(request, response, filterChain);
+
+        assertEquals(200, response.getStatus());
+        assertEquals("HIT", response.getHeader("X-Cache-Lookup"));
+        assertEquals("trace-999", response.getHeader("X-Custom-Trace"));
+        assertEquals("application/json", response.getHeader("Content-Type"));
+        assertEquals("{\"paymentId\":\"abc-456\"}", response.getContentAsString());
+    }
+
+    @Test
+    @DisplayName("GET request with Idempotency-Key header bypasses idempotency filter")
+    void testGetRequest_BypassesFilter() throws ServletException, IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/payments/123");
+        request.addHeader("Idempotency-Key", "key-get");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        idempotencyFilter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        verify(idempotencyManager, never()).check(anyString());
+    }
 }

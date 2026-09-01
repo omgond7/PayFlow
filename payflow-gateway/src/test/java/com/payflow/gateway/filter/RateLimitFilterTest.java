@@ -10,12 +10,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class RateLimitFilterTest {
 
@@ -45,7 +51,7 @@ public class RateLimitFilterTest {
             assertEquals(200, response.getStatus(), "Request " + (i + 1) + " should succeed");
         }
 
-        verify(filterChain, times(100)).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(filterChain, times(100)).doFilter(any(), any());
     }
 
     @Test
@@ -70,6 +76,34 @@ public class RateLimitFilterTest {
         assertEquals(429, response101.getStatus());
         assertEquals("1", response101.getHeader("Retry-After"));
         org.junit.jupiter.api.Assertions.assertTrue(response101.getContentAsString().contains("RATE_LIMIT_EXCEEDED"));
+    }
+
+    @Test
+    @DisplayName("Redis distributed rate limiting enforces limit")
+    void testRedisRateLimiting_EnforcesLimit() throws ServletException, IOException {
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(ops);
+
+        // First request count = 1
+        when(ops.increment(anyString())).thenReturn(1L);
+
+        RateLimitFilter redisFilter = new RateLimitFilter(100, objectMapper, redisTemplate);
+
+        MockHttpServletRequest request1 = new MockHttpServletRequest("POST", "/api/v1/payments");
+        request1.setRemoteAddr("10.0.0.1");
+        MockHttpServletResponse response1 = new MockHttpServletResponse();
+        redisFilter.doFilterInternal(request1, response1, filterChain);
+        assertEquals(200, response1.getStatus());
+
+        // 101st request count = 101
+        when(ops.increment(anyString())).thenReturn(101L);
+        MockHttpServletRequest request101 = new MockHttpServletRequest("POST", "/api/v1/payments");
+        request101.setRemoteAddr("10.0.0.1");
+        MockHttpServletResponse response101 = new MockHttpServletResponse();
+        redisFilter.doFilterInternal(request101, response101, filterChain);
+        assertEquals(429, response101.getStatus());
     }
 
     @Test

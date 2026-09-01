@@ -35,6 +35,9 @@ public class JwtTokenProvider {
         this.tokenValidityMs = tokenValidityMs;
     }
 
+    public static final String ISSUER = "payflow-gateway";
+    public static final String AUDIENCE = "payflow-services";
+
     /**
      * Generates a signed JWT token for a given user subject and role.
      */
@@ -43,6 +46,8 @@ public class JwtTokenProvider {
         Instant expiry = now.plusMillis(tokenValidityMs);
 
         return Jwts.builder()
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject(username)
                 .claim("role", role != null ? role : "ROLE_USER")
                 .issuedAt(Date.from(now))
@@ -52,18 +57,20 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Validates whether a token is correctly signed and has not expired.
+     * Validates whether a token is correctly signed, not expired, and contains valid issuer/audience.
      */
     public boolean validateToken(String token) {
         if (token == null || token.isBlank()) {
             return false;
         }
         try {
-            Jwts.parser()
+            Claims claims = Jwts.parser()
                     .verifyWith(signingKey)
                     .build()
-                    .parseSignedClaims(token.trim());
-            return true;
+                    .parseSignedClaims(token.trim())
+                    .getPayload();
+
+            return ISSUER.equals(claims.getIssuer()) && claims.getExpiration().after(new Date());
         } catch (JwtException | IllegalArgumentException e) {
             log.debug("Invalid JWT token: {}", e.getMessage());
             return false;

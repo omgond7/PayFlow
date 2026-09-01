@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 public class PaymentGrpcClient {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentGrpcClient.class);
-    private static final long GRPC_DEADLINE_SECONDS = 30L;
+    private static final long GRPC_DEADLINE_SECONDS = 10L;
 
     @GrpcClient("payment-service")
     private PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub;

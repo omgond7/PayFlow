@@ -22,12 +22,17 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * Filter that enforces Stripe-style HTTP idempotency using Redis-backed distributed locks and caching.
- * Replays identical responses for completed requests and rejects concurrent duplicate requests with 409 Conflict.
+ * Replays identical responses (including headers and body) for completed requests and rejects concurrent duplicate requests with 409 Conflict.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
@@ -36,6 +41,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(IdempotencyFilter.class);
     public static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
     private static final Duration LOCK_TTL = Duration.ofSeconds(30);
+    private static final int MAX_CACHEABLE_BODY_BYTES = 64 * 1024; // 64 KB heap guard
+
+    private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH");
+    private static final Set<String> HOP_BY_HOP_HEADERS = Set.of(
+            "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+            "te", "trailer", "transfer-encoding", "upgrade", "x-cache-lookup"
+    );
 
     private final Optional<IdempotencyManager> idempotencyManagerOpt;
     private final ObjectMapper objectMapper;
@@ -57,7 +69,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String idempotencyKey = request.getHeader(IDEMPOTENCY_HEADER);
 
         // Only enforce idempotency if header is present, method is mutating, and manager is configured
-        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyManagerOpt.isEmpty() || "GET".equalsIgnoreCase(request.getMethod())) {
+        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyManagerOpt.isEmpty() || !MUTATING_METHODS.contains(request.getMethod().toUpperCase())) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -72,8 +84,20 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             log.info("Idempotent replay detected in Gateway for key: {}", trimmedKey);
 
             response.setStatus(cached.statusCode());
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            
+            // Replay original response headers
+            if (cached.headers() != null) {
+                cached.headers().forEach((name, values) -> {
+                    if (values != null) {
+                        values.forEach(v -> response.addHeader(name, v));
+                    }
+                });
+            }
+            if (response.getContentType() == null) {
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            }
             response.setHeader("X-Cache-Lookup", "HIT");
+
             if (cached.body() != null && cached.body().length > 0) {
                 response.getOutputStream().write(cached.body());
             }
@@ -106,10 +130,19 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             // Cache successful responses (2xx)
             if (status >= 200 && status < 300) {
                 byte[] bodyBytes = cachingResponse.getContentAsByteArray();
-                if (bodyBytes.length > 0) {
-                    CachedResponse toCache = new CachedResponse(status, bodyBytes, Instant.now());
+                if (bodyBytes.length <= MAX_CACHEABLE_BODY_BYTES) {
+                    Map<String, List<String>> headersToCache = new HashMap<>();
+                    for (String headerName : cachingResponse.getHeaderNames()) {
+                        if (!HOP_BY_HOP_HEADERS.contains(headerName.toLowerCase())) {
+                            headersToCache.put(headerName, new ArrayList<>(cachingResponse.getHeaders(headerName)));
+                        }
+                    }
+                    CachedResponse toCache = new CachedResponse(status, bodyBytes, headersToCache, Instant.now());
                     idempotencyManager.store(trimmedKey, toCache);
-                    log.debug("Successfully cached idempotency response for key: {}", trimmedKey);
+                    log.debug("Successfully cached idempotency response with headers for key: {}", trimmedKey);
+                } else {
+                    log.warn("Skipping idempotency caching for key {} because payload size ({} bytes) exceeds limit ({} bytes)",
+                            trimmedKey, bodyBytes.length, MAX_CACHEABLE_BODY_BYTES);
                 }
             }
         } finally {
