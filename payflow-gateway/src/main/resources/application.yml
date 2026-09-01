@@ -5,6 +5,18 @@ spring:
 server:
   port: 8080
 
+grpc:
+  client:
+    payment-service:
+      address: 'static://localhost:50051'
+      negotiationType: plaintext
+    account-service:
+      address: 'static://localhost:50052'
+      negotiationType: plaintext
+    ledger-service:
+      address: 'static://localhost:50053'
+      negotiationType: plaintext
+
 management:
   endpoints:
     web:
