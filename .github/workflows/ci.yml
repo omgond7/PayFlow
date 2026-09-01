@@ -1,0 +1,136 @@
+name: PayFlow CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  JAVA_DISTRIBUTION: 'temurin'
+  MAVEN_OPTS: '-Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn'
+
+jobs:
+  # =========================================================================
+  # Job 1: Static Code Analysis, Proto Generation & Compilation Checks
+  # =========================================================================
+  lint-and-validate:
+    name: Lint, Proto Gen & Compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (${{ env.JAVA_DISTRIBUTION }})
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: 'maven'
+
+      - name: Generate gRPC Protobuf Classes
+        run: mvn protobuf:compile protobuf:compile-custom -pl payflow-common
+
+      - name: Compile Java Sources & Verify Syntax
+        run: mvn clean test-compile -DskipTests
+
+      - name: Validate Docker Compose Configuration
+        run: docker compose config --quiet
+
+  # =========================================================================
+  # Job 2: Unit Test Suite across all 8 modules
+  # =========================================================================
+  test-unit:
+    name: Unit Tests
+    needs: [lint-and-validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (${{ env.JAVA_DISTRIBUTION }})
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: 'maven'
+
+      - name: Run Unit Tests
+        run: mvn test -Dtest="!*IT,!*E2ETest" -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Upload Test Results on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-unit-test-reports
+          path: '**/target/surefire-reports/'
+
+  # =========================================================================
+  # Job 3: Integration, Concurrency, Chaos & E2E Tests
+  # =========================================================================
+  test-integration-e2e:
+    name: Integration, Concurrency & E2E Tests
+    needs: [lint-and-validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (${{ env.JAVA_DISTRIBUTION }})
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: 'maven'
+
+      - name: Run Integration & End-to-End Tests
+        run: mvn test -Dtest="*IT,*E2ETest" -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Upload Test Results on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-e2e-test-reports
+          path: '**/target/surefire-reports/'
+
+  # =========================================================================
+  # Job 4: Package JARs & Verify Container Image Builds
+  # =========================================================================
+  build-and-package:
+    name: Package JARs & Build Containers
+    needs: [test-unit, test-integration-e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (${{ env.JAVA_DISTRIBUTION }})
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: 'maven'
+
+      - name: Package Executable JARs
+        run: mvn clean package -DskipTests
+
+      - name: Verify Docker Container Builds
+        run: docker compose build
