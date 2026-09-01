@@ -12,11 +12,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Scheduled worker job that periodically triggers financial data consistency audits
  * and updates Micrometer metrics for Prometheus monitoring and alerting.
+ * Uses lock guard to prevent overlapping executions on slow runs.
  */
 @Component
 @SuppressWarnings("null")
@@ -26,12 +28,14 @@ public class ReconciliationJob {
 
     private final ReconciliationService reconciliationService;
     private final MeterRegistry meterRegistry;
+    private final AtomicBoolean isRunning = new AtomicBoolean(false);
 
     private final AtomicInteger currentMismatchGauge;
     private final Counter checkedPaymentsCounter;
     private final Counter mismatchDiscrepanciesCounter;
     private final Counter successfulRunsCounter;
     private final Counter failedRunsCounter;
+    private final Counter skippedRunsCounter;
     private final Timer reconciliationTimer;
 
     @Autowired
@@ -60,6 +64,11 @@ public class ReconciliationJob {
                 .description("Total number of failed reconciliation audit executions")
                 .register(meterRegistry);
 
+        this.skippedRunsCounter = Counter.builder("payflow.reconciliation.runs.total")
+                .tag("status", "skipped")
+                .description("Total number of skipped reconciliation audit executions due to concurrency")
+                .register(meterRegistry);
+
         this.reconciliationTimer = Timer.builder("payflow.reconciliation.duration")
                 .description("Execution duration of reconciliation audit runs")
                 .register(meterRegistry);
@@ -70,6 +79,12 @@ public class ReconciliationJob {
      */
     @Scheduled(cron = "${payflow.reconciliation.cron:0 */5 * * * *}")
     public void runReconciliation() {
+        if (!isRunning.compareAndSet(false, true)) {
+            skippedRunsCounter.increment();
+            log.warn("Previous reconciliation cycle is still executing. Skipping scheduled trigger.");
+            return;
+        }
+
         log.info("Scheduled reconciliation trigger fired. Initiating audit cycle...");
         try {
             ReconciliationReport report = reconciliationTimer.recordCallable(reconciliationService::reconcile);
@@ -91,6 +106,8 @@ public class ReconciliationJob {
         } catch (Exception e) {
             failedRunsCounter.increment();
             log.error("Reconciliation cycle execution failed with error: {}", e.getMessage(), e);
+        } finally {
+            isRunning.set(false);
         }
     }
 

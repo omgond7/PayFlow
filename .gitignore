@@ -1,5 +1,6 @@
 # Maven & Java build outputs
 target/
+**/target/
 *.class
 *.jar
 *.war
@@ -19,12 +20,22 @@ dist/
 # IDEs & Editors
 .idea/
 *.iml
+*.iws
+*.ipr
 .project
 .classpath
 .settings/
+.factorypath
+.springBeans
+.sts4-cache
 .vscode/
+.history/
 *.swp
 *.swo
+
+# Temporary & Crash Dumps
+hs_err_pid*
+replay_pid*
 
 # Docker & Local Overrides
 docker-compose.override.yml
@@ -37,3 +48,13 @@ logs/
 
 # OS metadata
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Agent/Local configuration
+.agents/
+.gemini/

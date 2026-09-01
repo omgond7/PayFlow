@@ -10,6 +10,9 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
 import javax.sql.DataSource;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,6 +105,65 @@ public class ReconciliationServiceTest {
         assertEquals(0, report.mismatchCount());
         assertFalse(report.hasMismatches());
         assertTrue(report.mismatches().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should iterate through multiple batches using keyset pagination seamlessly")
+    void testReconciliation_KeysetPagination_MultipleBatches() {
+        ReconciliationServiceImpl pagedReconciler = new ReconciliationServiceImpl(jdbcTemplate, 2, 0);
+
+        for (int i = 0; i < 5; i++) {
+            UUID paymentId = UUID.randomUUID();
+            UUID sourceAccountId = UUID.randomUUID();
+            UUID destAccountId = UUID.randomUUID();
+            UUID ledgerTxnId = UUID.randomUUID();
+            long amount = 1000L * (i + 1);
+
+            insertPayment(paymentId, amount, sourceAccountId, destAccountId, "COMPLETED");
+            insertLedgerTransaction(ledgerTxnId, paymentId);
+            insertLedgerEntry(ledgerTxnId, sourceAccountId, -amount, 100000L - amount);
+            insertLedgerEntry(ledgerTxnId, destAccountId, amount, 100000L + amount);
+            insertOutboxEvent("payment", paymentId.toString(), "payment.completed");
+        }
+
+        ReconciliationReport report = pagedReconciler.reconcile();
+
+        assertNotNull(report);
+        assertEquals(5, report.checkedCount());
+        assertEquals(0, report.mismatchCount());
+        assertFalse(report.hasMismatches());
+    }
+
+    @Test
+    @DisplayName("Should respect lookbackMinutes window and filter out older records")
+    void testReconciliation_LookbackWindowFilter() {
+        ReconciliationServiceImpl lookbackReconciler = new ReconciliationServiceImpl(jdbcTemplate, 100, 60);
+
+        UUID recentPaymentId = UUID.randomUUID();
+        UUID sourceAccountId = UUID.randomUUID();
+        UUID destAccountId = UUID.randomUUID();
+        UUID ledgerTxnId = UUID.randomUUID();
+        long amount = 2500L;
+
+        // Recent payment completed within the last 10 minutes
+        insertPaymentWithTime(recentPaymentId, amount, sourceAccountId, destAccountId, "COMPLETED",
+                Timestamp.from(Instant.now().minus(10, ChronoUnit.MINUTES)));
+        insertLedgerTransaction(ledgerTxnId, recentPaymentId);
+        insertLedgerEntry(ledgerTxnId, sourceAccountId, -amount, 90000L);
+        insertLedgerEntry(ledgerTxnId, destAccountId, amount, 110000L);
+        insertOutboxEvent("payment", recentPaymentId.toString(), "payment.completed");
+
+        // Old payment completed 3 hours ago (outside 60m lookback) with missing ledger
+        UUID oldPaymentId = UUID.randomUUID();
+        insertPaymentWithTime(oldPaymentId, 5000L, sourceAccountId, destAccountId, "COMPLETED",
+                Timestamp.from(Instant.now().minus(180, ChronoUnit.MINUTES)));
+
+        ReconciliationReport report = lookbackReconciler.reconcile();
+
+        assertNotNull(report);
+        // Only 1 payment inside the 60 min window checked
+        assertEquals(1, report.checkedCount());
+        assertEquals(0, report.mismatchCount());
     }
 
     @Test
@@ -198,6 +260,13 @@ public class ReconciliationServiceTest {
         jdbcTemplate.update(
                 "INSERT INTO payments (id, amount, currency, source_account_id, dest_account_id, status) VALUES (?, ?, 'INR', ?, ?, ?)",
                 id, amount, sourceAccountId, destAccountId, status
+        );
+    }
+
+    private void insertPaymentWithTime(UUID id, long amount, UUID sourceAccountId, UUID destAccountId, String status, Timestamp completedAt) {
+        jdbcTemplate.update(
+                "INSERT INTO payments (id, amount, currency, source_account_id, dest_account_id, status, completed_at) VALUES (?, ?, 'INR', ?, ?, ?, ?)",
+                id, amount, sourceAccountId, destAccountId, status, completedAt
         );
     }
 

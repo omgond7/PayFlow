@@ -16,6 +16,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
@@ -90,6 +94,37 @@ public class ReconciliationJobTest {
         assertEquals(100.0, meterRegistry.get("payflow.reconciliation.checked.total").counter().count());
         assertEquals(1.0, meterRegistry.get("payflow.reconciliation.mismatch.total").counter().count());
         assertEquals(1.0, meterRegistry.get("payflow.reconciliation.runs.total").tag("status", "success").counter().count());
+    }
+
+    @Test
+    @DisplayName("Should skip overlapping runs when previous execution is still running")
+    void testRunReconciliation_SkipOverlappingRuns() throws Exception {
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch finishLatch = new CountDownLatch(1);
+
+        when(reconciliationService.reconcile()).thenAnswer(invocation -> {
+            startLatch.countDown();
+            finishLatch.await(2, TimeUnit.SECONDS);
+            return new ReconciliationReport(UUID.randomUUID(), Instant.now(), 10, 0, List.of(), 100);
+        });
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            executor.submit(() -> reconciliationJob.runReconciliation());
+            startLatch.await(1, TimeUnit.SECONDS);
+
+            // Trigger second concurrent run while the first is blocked
+            reconciliationJob.runReconciliation();
+
+            finishLatch.countDown();
+            executor.shutdown();
+            executor.awaitTermination(1, TimeUnit.SECONDS);
+
+            assertEquals(1.0, meterRegistry.get("payflow.reconciliation.runs.total").tag("status", "skipped").counter().count());
+        } finally {
+            finishLatch.countDown();
+            executor.shutdownNow();
+        }
     }
 
     @Test
