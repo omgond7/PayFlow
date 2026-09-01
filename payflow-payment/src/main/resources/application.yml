@@ -8,9 +8,17 @@ server:
 grpc:
   server:
     port: 50051
+  client:
+    account-service:
+      address: 'static://localhost:50052'
+      negotiationType: plaintext
+    ledger-service:
+      address: 'static://localhost:50053'
+      negotiationType: plaintext
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
+
