@@ -197,7 +197,8 @@ public class SagaOrchestrator implements DisposableBean {
                 payment.sendEvent(PaymentEvent.PASS_VALIDATION);
                 step.complete();
                 sagaStepRepository.save(step);
-                paymentRepository.save(payment);
+                Payment saved = paymentRepository.save(payment);
+                if (saved != null) payment.setVersion(saved.getVersion());
             }
             case HOLD -> {
                 runWithTimeout(() -> {
@@ -212,7 +213,8 @@ public class SagaOrchestrator implements DisposableBean {
                 payment.sendEvent(PaymentEvent.HOLD_FUNDS);
                 step.complete();
                 sagaStepRepository.save(step);
-                paymentRepository.save(payment);
+                Payment saved = paymentRepository.save(payment);
+                if (saved != null) payment.setVersion(saved.getVersion());
             }
             case DEBIT -> {
                 runWithTimeout(() -> {
@@ -227,7 +229,8 @@ public class SagaOrchestrator implements DisposableBean {
                 payment.sendEvent(PaymentEvent.DEBIT);
                 step.complete();
                 sagaStepRepository.save(step);
-                paymentRepository.save(payment);
+                Payment saved = paymentRepository.save(payment);
+                if (saved != null) payment.setVersion(saved.getVersion());
             }
             case CREDIT -> {
                 runWithTimeout(() -> {
@@ -244,14 +247,16 @@ public class SagaOrchestrator implements DisposableBean {
                 payment.sendEvent(PaymentEvent.CREDIT);
                 step.complete();
                 sagaStepRepository.save(step);
-                paymentRepository.save(payment);
+                Payment saved = paymentRepository.save(payment);
+                if (saved != null) payment.setVersion(saved.getVersion());
             }
             case CONFIRM -> {
                 payment.sendEvent(PaymentEvent.CONFIRM);
                 step.complete();
                 sagaStepRepository.save(step);
                 payment.setCompletedAt(Instant.now());
-                paymentRepository.save(payment);
+                Payment saved = paymentRepository.save(payment);
+                if (saved != null) payment.setVersion(saved.getVersion());
             }
         }
     }

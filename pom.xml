@@ -33,10 +33,10 @@
 
     <modules>
         <module>payflow-common</module>
-        <module>payflow-gateway</module>
-        <module>payflow-payment</module>
         <module>payflow-account</module>
         <module>payflow-ledger</module>
+        <module>payflow-payment</module>
+        <module>payflow-gateway</module>
         <module>payflow-notification</module>
         <module>payflow-reconciler</module>
     </modules>
@@ -168,6 +168,9 @@
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <classifier>exec</classifier>
+                    </configuration>
                 </plugin>
                 <!-- Eclipse / VSCode m2e lifecycle mapping for protobuf plugin -->
                 <plugin>
