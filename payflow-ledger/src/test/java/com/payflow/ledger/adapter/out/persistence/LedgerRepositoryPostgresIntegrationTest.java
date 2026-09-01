@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class LedgerRepositoryPostgresIntegrationTest {
 
     @Container
+    @SuppressWarnings("resource")
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("payflow_ledger_test")
             .withUsername("payflow")

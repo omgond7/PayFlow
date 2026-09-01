@@ -100,9 +100,6 @@ public class PaymentCompensationE2ETest {
     private SagaStepRepository sagaStepRepository;
 
     @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
     private HoldRepository holdRepository;
 
     @Autowired
