@@ -5,8 +5,22 @@ spring:
 server:
   port: 8083
 
+payflow:
+  reconciliation:
+    cron: "${PAYFLOW_RECONCILIATION_CRON:0 */5 * * * *}"
+    batch-size: ${PAYFLOW_RECONCILIATION_BATCH_SIZE:1000}
+    lookback-minutes: ${PAYFLOW_RECONCILIATION_LOOKBACK_MINUTES:0}
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: payflow-reconciler
+      service: payflow-reconciler
+  prometheus:
+    metrics:
+      export:
+        enabled: true
