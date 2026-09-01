@@ -37,9 +37,6 @@ public class ReconcilerApplicationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @Autowired
-    private ReconciliationService reconciliationService;
-
     @BeforeEach
     void setUp() {
         jdbcTemplate.execute("""
