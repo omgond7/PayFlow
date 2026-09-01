@@ -1,0 +1,155 @@
+package com.payflow.payment.usecase;
+
+import com.payflow.common.error.PayFlowException;
+import com.payflow.common.outbox.OutboxWriter;
+import com.payflow.payment.domain.Payment;
+import com.payflow.payment.domain.PaymentStatus;
+import com.payflow.payment.port.PaymentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Primary application service for creating and querying distributed payments.
+ * Ensures strict input validation, client idempotency checks, atomic outbox event emission,
+ * and immediate response with CREATED status.
+ */
+@Service
+public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+    private static final String AGGREGATE_TYPE = "payment";
+    private static final String SAGA_START_EVENT = "saga.start";
+
+    private final PaymentRepository paymentRepository;
+    private final OutboxWriter outboxWriter;
+
+    @Autowired
+    public PaymentService(PaymentRepository paymentRepository, OutboxWriter outboxWriter) {
+        this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
+        this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter must not be null");
+    }
+
+    /**
+     * Creates a new payment and records a saga.start outbox event atomically.
+     * If an identical idempotency key is presented, returns the existing payment idempotently.
+     *
+     * @param idempotencyKey  Unique client request identifier
+     * @param sourceAccountId Source account UUID
+     * @param destAccountId   Destination account UUID
+     * @param amount          Transfer amount in minor units
+     * @param currency        3-letter ISO currency code
+     * @param description     Optional transaction description
+     * @param metadata        Optional JSON metadata string
+     * @return Payment entity with CREATED status
+     */
+    @Transactional
+    public Payment createPayment(
+            String idempotencyKey,
+            UUID sourceAccountId,
+            UUID destAccountId,
+            long amount,
+            String currency,
+            String description,
+            String metadata) {
+
+        if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
+            throw PayFlowException.validation("idempotencyKey must not be blank");
+        }
+        if (amount <= 0) {
+            throw PayFlowException.validation("Payment amount must be strictly positive, was: " + amount);
+        }
+        if (sourceAccountId == null) {
+            throw PayFlowException.validation("sourceAccountId must not be null");
+        }
+        if (destAccountId == null) {
+            throw PayFlowException.validation("destAccountId must not be null");
+        }
+        if (sourceAccountId.equals(destAccountId)) {
+            throw PayFlowException.validation("sourceAccountId and destAccountId must not be identical");
+        }
+        if (currency == null || currency.trim().length() != 3) {
+            throw PayFlowException.validation("currency must be a valid 3-character ISO currency code");
+        }
+
+        String normalizedKey = idempotencyKey.trim();
+        String normalizedCurrency = currency.trim().toUpperCase();
+
+        // Idempotency check
+        Optional<Payment> existing = paymentRepository.findByIdempotencyKey(normalizedKey);
+        if (existing.isPresent()) {
+            log.info("Idempotent payment creation request with key: {}", normalizedKey);
+            return existing.get();
+        }
+
+        UUID paymentId = UUID.randomUUID();
+        Payment payment = new Payment(
+                paymentId,
+                normalizedKey,
+                sourceAccountId,
+                destAccountId,
+                amount,
+                normalizedCurrency,
+                description
+        );
+        if (metadata != null && !metadata.trim().isEmpty()) {
+            payment.setMetadata(metadata.trim());
+        }
+
+        Payment savedPayment = paymentRepository.save(payment);
+
+        Map<String, Object> eventPayload = Map.of(
+                "paymentId", savedPayment.getId().toString(),
+                "idempotencyKey", savedPayment.getIdempotencyKey(),
+                "sourceAccountId", sourceAccountId.toString(),
+                "destAccountId", destAccountId.toString(),
+                "amount", amount,
+                "currency", normalizedCurrency,
+                "status", savedPayment.getStatus().name(),
+                "createdAt", savedPayment.getCreatedAt().toString()
+        );
+        outboxWriter.insertEvent(AGGREGATE_TYPE, savedPayment.getId().toString(), SAGA_START_EVENT, eventPayload);
+
+        log.info("Created payment {} for idempotency key {} of amount {} {}. Published {} outbox event.",
+                savedPayment.getId(), normalizedKey, amount, normalizedCurrency, SAGA_START_EVENT);
+        return savedPayment;
+    }
+
+    /**
+     * Retrieves a payment by its unique ID.
+     *
+     * @param paymentId Payment UUID
+     * @return Payment domain entity
+     */
+    @Transactional(readOnly = true)
+    public Payment getPayment(UUID paymentId) {
+        if (paymentId == null) {
+            throw PayFlowException.validation("paymentId must not be null");
+        }
+        return paymentRepository.findById(paymentId)
+                .orElseThrow(() -> PayFlowException.notFound("Payment not found: " + paymentId));
+    }
+
+    /**
+     * Retrieves a payment by its unique idempotency key.
+     *
+     * @param idempotencyKey Idempotency key
+     * @return Payment domain entity
+     */
+    @Transactional(readOnly = true)
+    public Payment getPaymentByIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
+            throw PayFlowException.validation("idempotencyKey must not be blank");
+        }
+        return paymentRepository.findByIdempotencyKey(idempotencyKey.trim())
+                .orElseThrow(() -> PayFlowException.notFound("Payment not found for idempotency key: " + idempotencyKey));
+    }
+}
