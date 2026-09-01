@@ -1,0 +1,98 @@
+# ==============================================================================
+# PayFlow Distributed System — Prometheus Alerting Rules
+# ==============================================================================
+
+groups:
+  - name: payflow-reconciliation-alerts
+    rules:
+      - alert: PayFlowReconciliationDiscrepancyDetected
+        expr: increase(payflow_reconciliation_discrepancies_total[1m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          service: payflow-reconciler
+          category: financial-integrity
+        annotations:
+          summary: "Financial discrepancy detected by PayFlow Reconciliation engine"
+          description: "Reconciliation audit detected {{ $value }} financial discrepancies (unbalanced ledger entries or account balance mismatches) in the last minute. Immediate investigation required."
+
+      - alert: PayFlowReconciliationDurationHigh
+        expr: payflow_reconciliation_duration_seconds > 60
+        for: 2m
+        labels:
+          severity: warning
+          service: payflow-reconciler
+          category: performance
+        annotations:
+          summary: "Reconciliation audit run taking longer than 60s"
+          description: "Reconciliation worker run duration is {{ $value }}s, indicating potential table scan or database lock contention."
+
+  - name: payflow-dlq-and-recovery-alerts
+    rules:
+      - alert: PayFlowDlqBacklogWarning
+        expr: payflow_dlq_unprocessed_count > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: payflow-common
+          category: dead-letter-queue
+        annotations:
+          summary: "Unprocessed messages in Dead Letter Queue (DLQ)"
+          description: "There are currently {{ $value }} unprocessed poisoned messages in dead_letter_queue table awaiting operator review."
+
+      - alert: PayFlowDlqBacklogCritical
+        expr: payflow_dlq_unprocessed_count >= 10
+        for: 2m
+        labels:
+          severity: critical
+          service: payflow-common
+          category: dead-letter-queue
+        annotations:
+          summary: "Critical DLQ buildup (>= 10 unprocessed messages)"
+          description: "Dead Letter Queue backlog has reached {{ $value }} messages. Critical downstream consumers may be failing repeatedly."
+
+      - alert: PayFlowSagaRecoverySpike
+        expr: increase(payflow_saga_recovery_total{status="success"}[5m]) > 5
+        for: 1m
+        labels:
+          severity: warning
+          service: payflow-payment
+          category: saga-orchestration
+        annotations:
+          summary: "Spike in stuck payment saga recoveries"
+          description: "SagaRecoveryJob recovered {{ $value }} stuck payments in the last 5 minutes, indicating potential downstream service restarts or network partitions."
+
+      - alert: PayFlowSagaRecoveryFailure
+        expr: increase(payflow_saga_recovery_total{status="error"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          service: payflow-payment
+          category: saga-orchestration
+        annotations:
+          summary: "Saga recovery worker encountered an unhandled error"
+          description: "SagaRecoveryJob failed to recover one or more stuck payments in the last 5 minutes."
+
+  - name: payflow-api-and-traffic-alerts
+    rules:
+      - alert: PayFlowHighPaymentErrorRate
+        expr: (sum(rate(payflow_request_total{status=~"5.."}[5m])) / sum(rate(payflow_request_total[5m]))) * 100 > 1
+        for: 2m
+        labels:
+          severity: critical
+          service: payflow-gateway
+          category: availability
+        annotations:
+          summary: "Payment API 5xx error rate exceeded 1%"
+          description: "API Gateway 5xx error rate is currently {{ $value | printf \"%.2f\" }}% over the last 5 minutes."
+
+      - alert: PayFlowHighP99Latency
+        expr: histogram_quantile(0.99, sum by (le) (rate(payflow_payment_latency_seconds_bucket[5m]))) > 0.200
+        for: 3m
+        labels:
+          severity: warning
+          service: payflow-payment
+          category: latency
+        annotations:
+          summary: "Payment p99 processing latency exceeded 200ms"
+          description: "Payment orchestrator p99 tail latency is {{ $value | printf \"%.3f\" }}s."

@@ -8,7 +8,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -25,7 +24,7 @@ import java.util.Set;
 public class SagaRecoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(SagaRecoveryService.class);
-    private static final Duration DEFAULT_STUCK_THRESHOLD = Duration.ofSeconds(60);
+    private static final Duration DEFAULT_STUCK_THRESHOLD = Duration.ofMinutes(5);
 
     private static final Set<PaymentStatus> IN_FLIGHT_FORWARD_STATUSES = Set.of(
             PaymentStatus.CREATED,
@@ -56,9 +55,8 @@ public class SagaRecoveryService {
     }
 
     /**
-     * Scheduled cron/poll task to periodically heal stuck sagas in the background.
+     * Poll task to heal stuck sagas in the background using default 5-minute threshold.
      */
-    @Scheduled(fixedDelayString = "${payflow.saga.recovery.interval-ms:30000}")
     public void scheduledRecovery() {
         try {
             int recovered = recoverStuckPayments(DEFAULT_STUCK_THRESHOLD);
@@ -66,7 +64,7 @@ public class SagaRecoveryService {
                 log.info("Saga recovery cycle recovered {} stuck payments", recovered);
             }
         } catch (Exception e) {
-            log.error("Error during scheduled saga recovery cycle", e);
+            log.error("Error during saga recovery cycle", e);
         }
     }
 

@@ -85,15 +85,7 @@ public class SagaOrchestrator implements DisposableBean {
         this.stateMachineFactory = Objects.requireNonNull(stateMachineFactory, "stateMachineFactory must not be null");
         this.meterRegistry = meterRegistry;
         this.outboxWriter = outboxWriter;
-        this.sagaExecutor = Executors.newFixedThreadPool(
-                Math.max(4, Runtime.getRuntime().availableProcessors() * 2),
-                r -> {
-                    Thread t = new Thread(r);
-                    t.setName("saga-orchestrator-" + t.threadId());
-                    t.setDaemon(true);
-                    return t;
-                }
-        );
+        this.sagaExecutor = Executors.newVirtualThreadPerTaskExecutor();
     }
 
 
@@ -133,7 +125,7 @@ public class SagaOrchestrator implements DisposableBean {
                 recordMetric(step.getStepName().name(), ex instanceof TimeoutException ? "timeout" : "failure", duration);
 
                 step.fail(errorMsg);
-                sagaStepRepository.save(step);
+                saveStep(step);
 
                 payment.sendEvent(PaymentEvent.FAIL);
                 payment.setErrorMessage(errorMsg);
@@ -179,7 +171,7 @@ public class SagaOrchestrator implements DisposableBean {
         for (SagaStep step : compensableSteps) {
             long startTime = System.currentTimeMillis();
             step.startCompensation();
-            sagaStepRepository.save(step);
+            saveStep(step);
 
             boolean stepCompensated = false;
             Exception lastEx = null;
@@ -207,7 +199,7 @@ public class SagaOrchestrator implements DisposableBean {
             long duration = System.currentTimeMillis() - startTime;
             if (stepCompensated) {
                 step.completeCompensation();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 recordMetric(step.getStepName().name(), "compensated", duration);
                 log.info("Compensated step {} for payment {}", step.getStepName(), payment.getId());
             } else {
@@ -217,7 +209,7 @@ public class SagaOrchestrator implements DisposableBean {
                 log.error("CRITICAL FINANCIAL INCONSISTENCY: {}", errorMsg, lastEx);
                 recordMetric(step.getStepName().name(), "compensation_failed_exhausted", duration);
                 step.fail(errorMsg);
-                sagaStepRepository.save(step);
+                saveStep(step);
 
                 if (!failedDetails.isEmpty()) failedDetails.append("; ");
                 failedDetails.append(step.getStepName()).append(": ").append(errorMsg);
@@ -269,7 +261,7 @@ public class SagaOrchestrator implements DisposableBean {
 
     private void executeStep(Payment payment, SagaStep step) throws Exception {
         step.start();
-        sagaStepRepository.save(step);
+        saveStep(step);
 
         switch (step.getStepName()) {
             case VALIDATE -> {
@@ -277,7 +269,7 @@ public class SagaOrchestrator implements DisposableBean {
                 runWithTimeout(() -> validatePayment(payment));
                 payment.sendEvent(PaymentEvent.PASS_VALIDATION);
                 step.complete();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 Payment saved = paymentRepository.save(payment);
                 if (saved != null) payment.setVersion(saved.getVersion());
             }
@@ -293,7 +285,7 @@ public class SagaOrchestrator implements DisposableBean {
                 });
                 payment.sendEvent(PaymentEvent.HOLD_FUNDS);
                 step.complete();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 Payment saved = paymentRepository.save(payment);
                 if (saved != null) payment.setVersion(saved.getVersion());
             }
@@ -309,7 +301,7 @@ public class SagaOrchestrator implements DisposableBean {
                 });
                 payment.sendEvent(PaymentEvent.DEBIT);
                 step.complete();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 Payment saved = paymentRepository.save(payment);
                 if (saved != null) payment.setVersion(saved.getVersion());
             }
@@ -327,18 +319,26 @@ public class SagaOrchestrator implements DisposableBean {
                 });
                 payment.sendEvent(PaymentEvent.CREDIT);
                 step.complete();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 Payment saved = paymentRepository.save(payment);
                 if (saved != null) payment.setVersion(saved.getVersion());
             }
             case CONFIRM -> {
                 payment.sendEvent(PaymentEvent.CONFIRM);
                 step.complete();
-                sagaStepRepository.save(step);
+                saveStep(step);
                 payment.setCompletedAt(Instant.now());
                 Payment saved = paymentRepository.save(payment);
                 if (saved != null) payment.setVersion(saved.getVersion());
             }
+        }
+    }
+
+    private void saveStep(SagaStep step) {
+        SagaStep saved = sagaStepRepository.save(step);
+        if (saved != null) {
+            step.setId(saved.getId());
+            step.setVersion(saved.getVersion());
         }
     }
 

@@ -12,5 +12,8 @@ com.payflow.common.outbox.OutboxPoller
 com.payflow.common.kafka.PostgresDlqWriter
 com.payflow.common.kafka.KafkaProducerServiceImpl
 com.payflow.common.kafka.KafkaConsumerConfig
+com.payflow.common.kafka.DlqService
+com.payflow.common.kafka.DlqMetrics
+com.payflow.common.kafka.KafkaTopicConfig
 
 

@@ -99,8 +99,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (rate(http_server_requests_seconds_count[1m]))",
-          "legendFormat": "HTTP {{status}}",
+          "expr": "sum(rate(payflow_request_total[1m]))",
+          "legendFormat": "Total Ingress Throughput (TPS)",
           "range": true,
           "refId": "B"
         }
@@ -122,18 +122,36 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Latency",
+            "axisLabel": "Latency (s)",
             "axisPlacement": "auto",
             "drawStyle": "line",
             "fillOpacity": 10,
             "gradientMode": "opacity",
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "showPoints": "never"
+            "pointSize": 5,
+            "showPoints": "auto",
+            "spanNulls": false
           },
           "unit": "s"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p99 Tail Latency"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -144,7 +162,7 @@
       "id": 2,
       "options": {
         "legend": {
-          "calcs": ["mean", "max", "p95"],
+          "calcs": ["mean", "max"],
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
@@ -161,8 +179,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(payflow_request_duration_seconds_bucket[5m])))",
-          "legendFormat": "p99 PayFlow Latency",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(payflow_payment_latency_seconds_bucket[1m])))",
+          "legendFormat": "p50 Median Latency",
           "range": true,
           "refId": "A"
         },
@@ -172,8 +190,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(payflow_request_duration_seconds_bucket[5m])))",
-          "legendFormat": "p95 PayFlow Latency",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(payflow_payment_latency_seconds_bucket[1m])))",
+          "legendFormat": "p95 Latency",
           "range": true,
           "refId": "B"
         },
@@ -183,8 +201,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(payflow_request_duration_seconds_bucket[5m])))",
-          "legendFormat": "p50 PayFlow Latency",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(payflow_payment_latency_seconds_bucket[1m])))",
+          "legendFormat": "p99 Tail Latency",
           "range": true,
           "refId": "C"
         }
@@ -206,6 +224,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
+            "axisLabel": "Active Count",
             "axisPlacement": "auto",
             "drawStyle": "line",
             "fillOpacity": 15,
@@ -214,7 +233,7 @@
             "lineWidth": 2,
             "showPoints": "auto"
           },
-          "unit": "none"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -244,8 +263,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "payflow_active_sagas",
-          "legendFormat": "Active Sagas: {{instance}}",
+          "expr": "sum(payflow_saga_in_flight)",
+          "legendFormat": "In-Flight Sagas",
           "range": true,
           "refId": "A"
         },
@@ -255,8 +274,8 @@
             "uid": "Prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (step) (rate(payflow_saga_step_duration_seconds_sum[5m])) / sum by (step) (rate(payflow_saga_step_duration_seconds_count[5m]))",
-          "legendFormat": "Step: {{step}} Avg Duration (s)",
+          "expr": "sum by (step, status) (rate(payflow_saga_step_total[1m]))",
+          "legendFormat": "Step: {{step}} ({{status}})",
           "range": true,
           "refId": "B"
         }
@@ -280,11 +299,12 @@
             "axisColorMode": "text",
             "axisLabel": "entries/sec",
             "axisPlacement": "auto",
-            "drawStyle": "bars",
-            "fillOpacity": 40,
+            "drawStyle": "line",
+            "fillOpacity": 20,
             "gradientMode": "opacity",
-            "lineWidth": 1,
-            "showPoints": "never"
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "auto"
           },
           "unit": "ops"
         },
@@ -333,6 +353,269 @@
         "x": 0,
         "y": 17
       },
+      "id": 102,
+      "title": "Reconciliation, DLQ & Recovery Operations",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Discrepancies / Sec",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "auto"
+          },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Discrepancies.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 18
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": ["sum", "max"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (discrepancy_type) (rate(payflow_reconciliation_discrepancies_total[1m]))",
+          "legendFormat": "Discrepancies: {{discrepancy_type}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "payflow_reconciliation_duration_seconds",
+          "legendFormat": "Audit Run Duration (s)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Panel 7: Reconciliation Invariant Discrepancies & Audit Runs",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Message Count",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "auto"
+          },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unprocessed DLQ Backlog"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 18
+      },
+      "id": 8,
+      "options": {
+        "legend": {
+          "calcs": ["last", "max"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "payflow_dlq_unprocessed_count",
+          "legendFormat": "Unprocessed DLQ Backlog",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (status) (rate(payflow_dlq_reprocessed_total[1m]))",
+          "legendFormat": "Reprocessed Messages ({{status}})",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Panel 8: Dead Letter Queue (DLQ) Unprocessed Backlog & Replay Operations",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Recoveries / Sec",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "auto"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 18
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": ["sum", "max"],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (status) (rate(payflow_saga_recovery_total[1m]))",
+          "legendFormat": "Saga Recovery ({{status}})",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Prometheus"
+          },
+          "editorMode": "code",
+          "expr": "payflow_saga_recovery_duration_seconds",
+          "legendFormat": "Recovery Sweep Duration (s)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Panel 9: Stuck Payment Saga Recovery & Compensation Sweeps",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
       "id": 101,
       "title": "Infrastructure & Runtime Health",
       "type": "row"
@@ -370,7 +653,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 27
       },
       "id": 5,
       "options": {
@@ -432,7 +715,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 27
       },
       "id": 6,
       "options": {
@@ -489,7 +772,7 @@
   "refresh": "5s",
   "schemaVersion": 38,
   "style": "dark",
-  "tags": ["payflow", "payments", "micrometer", "spring-boot"],
+  "tags": ["payflow", "payments", "micrometer", "spring-boot", "reconciliation", "dlq"],
   "templating": {
     "list": []
   },
@@ -501,6 +784,6 @@
   "timezone": "browser",
   "title": "PayFlow Distributed System Overview",
   "uid": "payflow-system-overview",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }

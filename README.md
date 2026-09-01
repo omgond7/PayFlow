@@ -129,7 +129,7 @@ make test-all
 
 ---
 
-## 📖 Deep-Dive Architecture Documentation
+## 📖 Deep-Dive Architecture & Benchmark Documentation
 
 Comprehensive engineering specifications are available in the [`docs/`](docs/) directory:
 - [**Architecture & System Design (`docs/architecture.md`)**](docs/architecture.md):
@@ -139,6 +139,14 @@ Comprehensive engineering specifications are available in the [`docs/`](docs/) d
   - Saga State Machine Lifecycle & Compensation Model
   - Double-Entry Bookkeeping Mathematical Invariant
   - Transactional Outbox Pattern & Duplicate Prevention
+- [**OpenJDK JMH Microbenchmark & Performance Report (`docs/BENCHMARK.md`)**](docs/BENCHMARK.md):
+  - Sub-microsecond State Machine Transitions & Verification
+  - Double-Entry Balance Invariant Generation (~830,000 TPS)
+  - End-to-End Simulated Saga Pipeline Throughput and Latency (p50: 1.00 µs, p95: 3.71 µs, p99: 4.00 µs)
+- **Dead Letter Queue (DLQ) & Admin Control**:
+  - Secure `/api/v1/admin/dlq` inspection and `/reprocess` endpoints with atomic deduplication.
+- **Observability & Alerting**:
+  - 9-panel Grafana dashboard with pre-configured Prometheus alert rules for financial discrepancies, DLQ backlogs, and saga recovery spikes.
 
 ---
 

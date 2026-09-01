@@ -4,7 +4,6 @@ import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
-import com.payflow.account.port.AccountRepository;
 import com.payflow.account.port.HoldRepository;
 import com.payflow.account.usecase.AccountService;
 import com.payflow.account.usecase.AccountWithBalance;
@@ -100,9 +99,6 @@ public class PaymentFullFlowE2ETest {
 
     @Autowired
     private SagaStepRepository sagaStepRepository;
-
-    @Autowired
-    private AccountRepository accountRepository;
 
     @Autowired
     private HoldRepository holdRepository;

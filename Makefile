@@ -15,7 +15,7 @@ RESET := \033[0m
 
 .PHONY: help build clean compile package proto-gen test test-unit test-integration test-e2e test-all \
         docker-up docker-down docker-build docker-logs docker-ps docker-restart \
-        migrate-up migrate-down migrate-reset \
+        migrate-up migrate-down migrate-reset kafka-topics \
         run-gateway run-payment run-account run-ledger run-notification run-reconciler
 
 # ------------------------------------------------------------------------------
@@ -114,6 +114,10 @@ migrate-reset: migrate-down migrate-up ## Reset and re-apply all database schema
 seed: ## Seed baseline test accounts (System, Alice, Bob) into development database
 	@echo -e "$(BLUE)[INFO] Seeding test accounts (Alice, Bob, System Reserve)...$(RESET)"
 	./scripts/seed_data.sh
+
+kafka-topics: ## Idempotently create 4 Kafka topics with 6 partitions each
+	@echo -e "$(BLUE)[INFO] Provisioning Kafka topics (6 partitions each)...$(RESET)"
+	./scripts/create_kafka_topics.sh
 
 
 # ------------------------------------------------------------------------------

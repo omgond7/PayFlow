@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS saga_steps (
     started_at    TIMESTAMPTZ,
     completed_at  TIMESTAMPTZ,
     error_message TEXT,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    version       INT NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS idx_saga_steps_payment ON saga_steps (payment_id);

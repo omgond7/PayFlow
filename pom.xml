@@ -29,6 +29,7 @@
         <spring-statemachine.version>4.0.0</spring-statemachine.version>
         <logstash-logback-encoder.version>7.4</logstash-logback-encoder.version>
         <testcontainers.version>1.19.8</testcontainers.version>
+        <jmh.version>1.37</jmh.version>
     </properties>
 
     <modules>

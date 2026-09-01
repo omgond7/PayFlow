@@ -1,0 +1,124 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: 'PayFlow Operational Alert Rules'
+    folder: 'PayFlow Alerts'
+    interval: 10s
+    rules:
+      - uid: 'payflow-reconciliation-discrepancy'
+        title: 'PayFlow Reconciliation Invariant Discrepancy Detected'
+        condition: 'B'
+        data:
+          - refId: 'A'
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: 'Prometheus'
+            model:
+              editorMode: 'code'
+              expr: 'increase(payflow_reconciliation_discrepancies_total[1m])'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: true
+              refId: 'A'
+          - refId: 'B'
+            datasourceUid: '-100'
+            model:
+              type: 'classic_conditions'
+              conditions:
+                - eval:
+                    params: [0]
+                    type: 'gt'
+                  operator:
+                    type: 'and'
+                  query:
+                    params: ['A']
+                  reducer:
+                    type: 'last'
+              refId: 'B'
+        for: 0s
+        labels:
+          severity: 'critical'
+          category: 'financial-integrity'
+        annotations:
+          summary: 'Financial discrepancy detected during reconciliation audit run'
+          description: 'A non-zero discrepancy count was recorded for double-entry balance invariants or ledger sums.'
+
+      - uid: 'payflow-dlq-backlog'
+        title: 'PayFlow DLQ Unprocessed Message Accumulation'
+        condition: 'B'
+        data:
+          - refId: 'A'
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: 'Prometheus'
+            model:
+              editorMode: 'code'
+              expr: 'payflow_dlq_unprocessed_count'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: true
+              refId: 'A'
+          - refId: 'B'
+            datasourceUid: '-100'
+            model:
+              type: 'classic_conditions'
+              conditions:
+                - eval:
+                    params: [0]
+                    type: 'gt'
+                  operator:
+                    type: 'and'
+                  query:
+                    params: ['A']
+                  reducer:
+                    type: 'last'
+              refId: 'B'
+        for: 1m
+        labels:
+          severity: 'warning'
+          category: 'dead-letter-queue'
+        annotations:
+          summary: 'Poisoned messages in Dead Letter Queue require operator intervention'
+          description: 'Unprocessed messages have accumulated in dead_letter_queue table.'
+
+      - uid: 'payflow-saga-recovery-spike'
+        title: 'PayFlow Saga Recovery Worker Trigger Spike'
+        condition: 'B'
+        data:
+          - refId: 'A'
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: 'Prometheus'
+            model:
+              editorMode: 'code'
+              expr: 'increase(payflow_saga_recovery_total{status="success"}[5m])'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: true
+              refId: 'A'
+          - refId: 'B'
+            datasourceUid: '-100'
+            model:
+              type: 'classic_conditions'
+              conditions:
+                - eval:
+                    params: [5]
+                    type: 'gt'
+                  operator:
+                    type: 'and'
+                  query:
+                    params: ['A']
+                  reducer:
+                    type: 'last'
+              refId: 'B'
+        for: 1m
+        labels:
+          severity: 'warning'
+          category: 'saga-orchestration'
+        annotations:
+          summary: 'High volume of stuck payments recovered by background job'
+          description: 'More than 5 stalled non-terminal payments were swept and driven to completion/compensation in the last 5m.'

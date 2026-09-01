@@ -10,13 +10,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
  * Background poller that queries unpublished outbox events and publishes them to Apache Kafka.
- * Uses {@code FOR UPDATE SKIP LOCKED} to prevent dual-processing by concurrent poller instances.
- * Executes database updates per-event so network I/O to Kafka does not hold long-lived DB transactions.
+ * Uses {@code FOR UPDATE SKIP LOCKED} within an active {@code @Transactional} polling boundary
+ * to prevent dual-processing by concurrent poller instances.
  */
 @Component
 @ConditionalOnClass(JdbcTemplate.class)
@@ -63,10 +65,13 @@ public class OutboxPoller {
 
     /**
      * Polls unpublished outbox events and publishes them to Kafka.
+     * Executes within a transaction so row-level locks (FOR UPDATE SKIP LOCKED) are held
+     * throughout the poll, publish, and mark-published operations.
      *
      * @return the number of events processed in this polling cycle
      */
     @Scheduled(fixedDelayString = "${payflow.outbox.poll-interval-ms:500}")
+    @Transactional
     public int pollAndPublish() {
         List<OutboxRecord> records = jdbcTemplate.query(
                 SELECT_UNPUBLISHED_SQL,

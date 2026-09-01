@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -52,6 +53,10 @@ public class SagaStep {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Version
+    @Column(name = "version")
+    private Integer version;
+
     public SagaStep() {
     }
 
@@ -65,6 +70,11 @@ public class SagaStep {
 
     public SagaStep(Long id, UUID paymentId, StepName stepName, int stepOrder, StepStatus status,
                     Instant startedAt, Instant completedAt, String errorMessage, Instant createdAt) {
+        this(id, paymentId, stepName, stepOrder, status, startedAt, completedAt, errorMessage, createdAt, null);
+    }
+
+    public SagaStep(Long id, UUID paymentId, StepName stepName, int stepOrder, StepStatus status,
+                    Instant startedAt, Instant completedAt, String errorMessage, Instant createdAt, Integer version) {
         this.id = id;
         this.paymentId = paymentId;
         this.stepName = stepName;
@@ -74,6 +84,7 @@ public class SagaStep {
         this.completedAt = completedAt;
         this.errorMessage = errorMessage;
         this.createdAt = createdAt != null ? createdAt : Instant.now();
+        this.version = version;
     }
 
     @PrePersist
@@ -184,6 +195,14 @@ public class SagaStep {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
     }
 
     @Override

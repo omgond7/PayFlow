@@ -4,8 +4,6 @@ import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
-import com.payflow.account.port.AccountRepository;
-import com.payflow.account.port.HoldRepository;
 import com.payflow.account.usecase.AccountService;
 import com.payflow.account.usecase.AccountWithBalance;
 import com.payflow.common.error.PayFlowException;
@@ -55,7 +53,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -107,12 +104,6 @@ public class PaymentConcurrencyAndChaosE2ETest {
 
     @Autowired
     private SagaStepRepository sagaStepRepository;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private HoldRepository holdRepository;
 
     @Autowired
     private LedgerRepository ledgerRepository;
