@@ -2,7 +2,6 @@ package com.payflow.account.adapter.in.grpc;
 
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.Hold;
-import com.payflow.account.domain.HoldStatus;
 import com.payflow.account.usecase.AccountService;
 import com.payflow.account.usecase.AccountWithBalance;
 import com.payflow.account.v1.AccountResponse;
@@ -33,7 +32,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;

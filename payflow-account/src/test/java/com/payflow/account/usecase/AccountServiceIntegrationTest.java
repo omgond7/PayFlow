@@ -3,7 +3,6 @@ package com.payflow.account.usecase;
 import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
 import com.payflow.account.domain.Account;
-import com.payflow.account.domain.AccountStatus;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.domain.Hold;
 import com.payflow.account.domain.HoldStatus;
@@ -29,7 +28,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;

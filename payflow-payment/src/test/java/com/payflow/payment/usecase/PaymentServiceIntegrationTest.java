@@ -1,6 +1,5 @@
 package com.payflow.payment.usecase;
 
-import com.payflow.common.error.ErrorCode;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.common.outbox.OutboxEvent;
 import com.payflow.common.outbox.OutboxWriter;

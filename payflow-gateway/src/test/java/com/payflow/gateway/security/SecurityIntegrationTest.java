@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.payflow.gateway.client.AccountGrpcClient;
 import com.payflow.gateway.client.LedgerGrpcClient;
 import com.payflow.gateway.client.PaymentGrpcClient;
-import com.payflow.gateway.error.GatewayExceptionHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
