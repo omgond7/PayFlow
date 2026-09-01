@@ -1,0 +1,41 @@
+# Multi-stage Dockerfile for PayFlow Account Service
+FROM maven:3.9-eclipse-temurin-21 AS builder
+WORKDIR /workspace
+
+# Copy POM files for dependency caching
+COPY pom.xml .
+COPY payflow-common/pom.xml payflow-common/
+COPY payflow-account/pom.xml payflow-account/
+COPY payflow-ledger/pom.xml payflow-ledger/
+COPY payflow-payment/pom.xml payflow-payment/
+COPY payflow-gateway/pom.xml payflow-gateway/
+COPY payflow-notification/pom.xml payflow-notification/
+COPY payflow-reconciler/pom.xml payflow-reconciler/
+
+# Copy source code
+COPY payflow-common payflow-common
+COPY payflow-account payflow-account
+COPY payflow-ledger payflow-ledger
+COPY payflow-payment payflow-payment
+COPY payflow-gateway payflow-gateway
+COPY payflow-notification payflow-notification
+COPY payflow-reconciler payflow-reconciler
+
+# Build the account module
+RUN mvn clean package -B -pl payflow-account,payflow-common -am -DskipTests
+
+# Stage 2: Runtime Image
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+# Create non-root system user for security compliance
+RUN addgroup -S payflow && adduser -S payflow -G payflow
+USER payflow
+
+COPY --from=builder /workspace/payflow-account/target/*-exec.jar /app/app.jar
+
+ENV JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -XX:MaxRAMPercentage=75.0"
+
+EXPOSE 8086 50052
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

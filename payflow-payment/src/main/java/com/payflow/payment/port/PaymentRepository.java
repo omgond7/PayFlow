@@ -53,4 +53,14 @@ public interface PaymentRepository {
      * @param errorMessage Error message details
      */
     void setError(UUID paymentId, String errorMessage);
+
+    /**
+     * Finds in-flight or stalled payments updated before a given timestamp.
+     *
+     * @param statuses      Collection of candidate non-terminal PaymentStatus states
+     * @param updatedBefore Timestamp threshold
+     * @return List of matching Payment entities
+     */
+    java.util.List<Payment> findStuckPayments(java.util.Collection<PaymentStatus> statuses, java.time.Instant updatedBefore);
 }
+

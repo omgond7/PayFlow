@@ -11,6 +11,7 @@ import com.payflow.payment.port.AccountServicePort;
 import com.payflow.payment.port.LedgerServicePort;
 import com.payflow.payment.port.PaymentRepository;
 import com.payflow.payment.port.SagaStepRepository;
+import com.payflow.common.outbox.OutboxWriter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +38,8 @@ import java.util.concurrent.TimeoutException;
 /**
  * Core saga orchestrator coordinating distributed payment transactions across services.
  * Enforces a 5-step forward execution lifecycle, 30-second timeouts per step and compensation action,
- * reverse compensation on failures, state machine transition management, and telemetry.
+ * exponential backoff compensation retries, DLQ outbox events on permanent failures,
+ * state machine transition management, and telemetry.
  */
 @Service
 @SuppressWarnings("null")
@@ -44,6 +47,8 @@ public class SagaOrchestrator implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SagaOrchestrator.class);
     private static final long STEP_TIMEOUT_SECONDS = 30L;
+    private static final int MAX_COMPENSATION_RETRIES = 3;
+    private static final long INITIAL_COMPENSATION_BACKOFF_MS = 100L;
 
     private final PaymentRepository paymentRepository;
     private final SagaStepRepository sagaStepRepository;
@@ -51,7 +56,18 @@ public class SagaOrchestrator implements DisposableBean {
     private final LedgerServicePort ledgerServicePort;
     private final PaymentStateMachineFactory stateMachineFactory;
     private final MeterRegistry meterRegistry;
+    private final OutboxWriter outboxWriter;
     private final ExecutorService sagaExecutor;
+
+    public SagaOrchestrator(
+            PaymentRepository paymentRepository,
+            SagaStepRepository sagaStepRepository,
+            AccountServicePort accountServicePort,
+            LedgerServicePort ledgerServicePort,
+            PaymentStateMachineFactory stateMachineFactory,
+            MeterRegistry meterRegistry) {
+        this(paymentRepository, sagaStepRepository, accountServicePort, ledgerServicePort, stateMachineFactory, meterRegistry, null);
+    }
 
     @Autowired
     public SagaOrchestrator(
@@ -60,13 +76,15 @@ public class SagaOrchestrator implements DisposableBean {
             AccountServicePort accountServicePort,
             LedgerServicePort ledgerServicePort,
             PaymentStateMachineFactory stateMachineFactory,
-            @Autowired(required = false) MeterRegistry meterRegistry) {
+            @Autowired(required = false) MeterRegistry meterRegistry,
+            @Autowired(required = false) OutboxWriter outboxWriter) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.sagaStepRepository = Objects.requireNonNull(sagaStepRepository, "sagaStepRepository must not be null");
         this.accountServicePort = Objects.requireNonNull(accountServicePort, "accountServicePort must not be null");
         this.ledgerServicePort = Objects.requireNonNull(ledgerServicePort, "ledgerServicePort must not be null");
         this.stateMachineFactory = Objects.requireNonNull(stateMachineFactory, "stateMachineFactory must not be null");
         this.meterRegistry = meterRegistry;
+        this.outboxWriter = outboxWriter;
         this.sagaExecutor = Executors.newFixedThreadPool(
                 Math.max(4, Runtime.getRuntime().availableProcessors() * 2),
                 r -> {
@@ -77,6 +95,7 @@ public class SagaOrchestrator implements DisposableBean {
                 }
         );
     }
+
 
     /**
      * Executes the 5 forward saga steps for a payment in strict sequence.
@@ -154,28 +173,63 @@ public class SagaOrchestrator implements DisposableBean {
                 .sorted(Comparator.comparingInt(SagaStep::getStepOrder).reversed())
                 .toList();
 
+        boolean anyCompensationFailed = false;
+        StringBuilder failedDetails = new StringBuilder();
+
         for (SagaStep step : compensableSteps) {
             long startTime = System.currentTimeMillis();
             step.startCompensation();
             sagaStepRepository.save(step);
 
-            try {
-                executeCompensationActionWithTimeout(payment, step);
+            boolean stepCompensated = false;
+            Exception lastEx = null;
+
+            for (int attempt = 1; attempt <= MAX_COMPENSATION_RETRIES; attempt++) {
+                try {
+                    executeCompensationActionWithTimeout(payment, step);
+                    stepCompensated = true;
+                    break;
+                } catch (Exception ex) {
+                    lastEx = ex;
+                    log.warn("Compensation attempt {}/{} failed for step {} payment {}: {}",
+                            attempt, MAX_COMPENSATION_RETRIES, step.getStepName(), payment.getId(), ex.getMessage());
+                    if (attempt < MAX_COMPENSATION_RETRIES) {
+                        try {
+                            Thread.sleep(INITIAL_COMPENSATION_BACKOFF_MS * (1L << (attempt - 1)));
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            long duration = System.currentTimeMillis() - startTime;
+            if (stepCompensated) {
                 step.completeCompensation();
                 sagaStepRepository.save(step);
-
-                long duration = System.currentTimeMillis() - startTime;
                 recordMetric(step.getStepName().name(), "compensated", duration);
                 log.info("Compensated step {} for payment {}", step.getStepName(), payment.getId());
-            } catch (Exception ex) {
-                long duration = System.currentTimeMillis() - startTime;
-                String errorMsg = "Compensation error for step " + step.getStepName() + ": " +
-                        (ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
-                log.error("Failed to compensate step {} for payment {}: {}", step.getStepName(), payment.getId(), errorMsg, ex);
-                recordMetric(step.getStepName().name(), "compensation_error", duration);
+            } else {
+                anyCompensationFailed = true;
+                String errorMsg = "Compensation failed after " + MAX_COMPENSATION_RETRIES + " attempts for step " +
+                        step.getStepName() + ": " + (lastEx != null && lastEx.getCause() != null ? lastEx.getCause().getMessage() : (lastEx != null ? lastEx.getMessage() : "unknown"));
+                log.error("CRITICAL FINANCIAL INCONSISTENCY: {}", errorMsg, lastEx);
+                recordMetric(step.getStepName().name(), "compensation_failed_exhausted", duration);
                 step.fail(errorMsg);
                 sagaStepRepository.save(step);
+
+                if (!failedDetails.isEmpty()) failedDetails.append("; ");
+                failedDetails.append(step.getStepName()).append(": ").append(errorMsg);
+
+                publishDlqEvent(payment, step, errorMsg);
             }
+        }
+
+        if (anyCompensationFailed) {
+            String critMsg = "CRITICAL: Incomplete compensation. Manual intervention required. " + failedDetails;
+            payment.setErrorMessage(critMsg);
+            log.error("Payment {} ended with incomplete compensation: {}", payment.getId(), critMsg);
         }
 
         payment.sendEvent(PaymentEvent.COMPENSATED);
@@ -186,6 +240,30 @@ public class SagaOrchestrator implements DisposableBean {
         log.warn("Payment {} compensation workflow finished with status {}", savedPayment.getId(), savedPayment.getStatus());
         return savedPayment;
     }
+
+    private void publishDlqEvent(Payment payment, SagaStep step, String errorMsg) {
+        if (outboxWriter != null) {
+            try {
+                Map<String, Object> dlqPayload = Map.of(
+                        "paymentId", payment.getId().toString(),
+                        "idempotencyKey", payment.getIdempotencyKey(),
+                        "failedStep", step.getStepName().name(),
+                        "stepOrder", step.getStepOrder(),
+                        "amount", payment.getAmount(),
+                        "currency", payment.getCurrency(),
+                        "sourceAccountId", payment.getSourceAccountId().toString(),
+                        "destAccountId", payment.getDestAccountId().toString(),
+                        "errorMessage", errorMsg,
+                        "timestamp", Instant.now().toString()
+                );
+                outboxWriter.insertEvent("payment", payment.getId().toString(), "saga.compensation.failed", dlqPayload);
+                log.info("Published DLQ outbox event for failed compensation on payment {}", payment.getId());
+            } catch (Exception ex) {
+                log.error("Failed to publish DLQ outbox event for payment {}: {}", payment.getId(), ex.getMessage(), ex);
+            }
+        }
+    }
+
 
     // --- Private Step Execution Methods ---
 

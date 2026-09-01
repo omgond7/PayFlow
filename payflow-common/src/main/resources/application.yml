@@ -47,10 +47,17 @@ payflow:
     endpoint: "localhost:4317"
 
 management:
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+      probes:
+        enabled: true
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
+
   metrics:
     tags:
       application: payflow

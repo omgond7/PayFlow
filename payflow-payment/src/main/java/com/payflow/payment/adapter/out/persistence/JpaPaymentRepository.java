@@ -50,4 +50,11 @@ public class JpaPaymentRepository implements PaymentRepository {
     public void setError(UUID paymentId, String errorMessage) {
         repository.setError(paymentId, errorMessage);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<Payment> findStuckPayments(java.util.Collection<PaymentStatus> statuses, java.time.Instant updatedBefore) {
+        return repository.findByStatusInAndUpdatedAtBefore(statuses, updatedBefore);
+    }
 }
+

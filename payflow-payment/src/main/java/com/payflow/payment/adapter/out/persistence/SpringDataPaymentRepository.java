@@ -30,4 +30,7 @@ public interface SpringDataPaymentRepository extends JpaRepository<Payment, UUID
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Payment p SET p.errorMessage = :errorMessage, p.updatedAt = CURRENT_INSTANT WHERE p.id = :id")
     void setError(@Param("id") UUID id, @Param("errorMessage") String errorMessage);
+
+    java.util.List<Payment> findByStatusInAndUpdatedAtBefore(java.util.Collection<PaymentStatus> statuses, java.time.Instant updatedAt);
 }
+

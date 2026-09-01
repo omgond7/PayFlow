@@ -1,0 +1,10 @@
+target/
+**/target/
+.git/
+.gitignore
+.idea/
+*.iml
+.vscode/
+.mvn/
+*.log
+deployments/pgdata/

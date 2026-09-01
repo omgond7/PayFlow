@@ -7,6 +7,7 @@ import com.payflow.payment.domain.PaymentStateMachineFactory;
 import com.payflow.payment.domain.PaymentStatus;
 import com.payflow.payment.domain.SagaStep;
 import com.payflow.payment.domain.StepName;
+import com.payflow.payment.domain.StepStatus;
 import com.payflow.payment.port.AccountServicePort;
 import com.payflow.payment.port.LedgerServicePort;
 import com.payflow.payment.port.PaymentRepository;
@@ -68,6 +69,9 @@ public class SagaOrchestratorTest {
     @Mock
     private LedgerServicePort ledgerServicePort;
 
+    @Mock
+    private com.payflow.common.outbox.OutboxWriter outboxWriter;
+
     private PaymentStateMachineFactory stateMachineFactory;
     private SimpleMeterRegistry meterRegistry;
     private SagaOrchestrator sagaOrchestrator;
@@ -88,7 +92,8 @@ public class SagaOrchestratorTest {
                 accountServicePort,
                 ledgerServicePort,
                 stateMachineFactory,
-                meterRegistry
+                meterRegistry,
+                outboxWriter
         );
 
         paymentId = UUID.randomUUID();
@@ -339,6 +344,10 @@ public class SagaOrchestratorTest {
             Payment result = sagaOrchestrator.compensate(payment, 5);
 
             assertEquals(PaymentStatus.COMPENSATED, result.getStatus());
+            assertTrue(result.getErrorMessage().contains("CRITICAL: Incomplete compensation"));
+
+            // Verify DLQ outbox event was published for failed step
+            verify(outboxWriter).insertEvent(eq("payment"), eq(paymentId.toString()), eq("saga.compensation.failed"), any());
 
             // Even though reverseTransaction threw, reverseDebit and releaseFunds were still executed
             verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
@@ -346,11 +355,36 @@ public class SagaOrchestratorTest {
         }
 
         @Test
-        @DisplayName("10. executePayment throws NullPointerException when payment is null")
+        @DisplayName("10. Compensation retries transient failure and succeeds on subsequent attempt")
+        void testCompensate_RetriesTransientFailureAndSucceeds() {
+            Payment payment = new Payment(paymentId, "idem-109", sourceAccountId, destAccountId, 5000L, "INR", "Retry test");
+            payment.setStatus(PaymentStatus.FAILED);
+            stateMachineFactory.build(payment);
+
+            SagaStep s3 = new SagaStep(paymentId, StepName.DEBIT, 3);
+            s3.complete();
+            stepsStore.add(s3);
+
+            // Fail on 1st attempt, succeed on 2nd attempt
+            doThrow(new RuntimeException("Temporary network glitch"))
+                    .doNothing()
+                    .when(accountServicePort).reverseDebit(sourceAccountId, paymentId);
+
+            Payment result = sagaOrchestrator.compensate(payment, 4);
+
+            assertEquals(PaymentStatus.COMPENSATED, result.getStatus());
+            assertEquals(StepStatus.COMPENSATED, s3.getStatus());
+            // Outbox DLQ should NOT be emitted because retry succeeded
+            verify(outboxWriter, never()).insertEvent(eq("payment"), anyString(), eq("saga.compensation.failed"), any());
+        }
+
+        @Test
+        @DisplayName("11. executePayment throws NullPointerException when payment is null")
         void testExecutePaymentNullGuard() {
             assertThrows(NullPointerException.class, () -> sagaOrchestrator.executePayment(null));
         }
     }
+
 
     /**
      * Builds a real StateMachineFactory instance configuring the full Spring Statemachine transition graph.

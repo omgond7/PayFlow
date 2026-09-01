@@ -97,5 +97,174 @@ services:
     depends_on:
       - prometheus
 
+  # -------------------------------------------------------------
+  # PayFlow Microservices
+  # -------------------------------------------------------------
+
+  account-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.account
+    container_name: payflow-account
+    ports:
+      - "8086:8086"
+      - "50052:50052"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payflow_dev?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: payflow
+      SPRING_DATASOURCE_PASSWORD: payflow
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PAYFLOW_POSTGRES_HOST: postgres
+      PAYFLOW_POSTGRES_PORT: 5432
+      PAYFLOW_POSTGRES_USER: payflow
+      PAYFLOW_POSTGRES_PASSWORD: payflow
+      PAYFLOW_POSTGRES_DB_NAME: payflow_dev
+      PAYFLOW_REDIS_HOST: redis
+      PAYFLOW_REDIS_PORT: 6379
+      PAYFLOW_KAFKA_BROKERS: kafka:29092
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  ledger-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.ledger
+    container_name: payflow-ledger
+    ports:
+      - "8087:8087"
+      - "50053:50053"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payflow_dev?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: payflow
+      SPRING_DATASOURCE_PASSWORD: payflow
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PAYFLOW_POSTGRES_HOST: postgres
+      PAYFLOW_POSTGRES_PORT: 5432
+      PAYFLOW_POSTGRES_USER: payflow
+      PAYFLOW_POSTGRES_PASSWORD: payflow
+      PAYFLOW_POSTGRES_DB_NAME: payflow_dev
+      PAYFLOW_REDIS_HOST: redis
+      PAYFLOW_REDIS_PORT: 6379
+      PAYFLOW_KAFKA_BROKERS: kafka:29092
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  payment-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.payment
+    container_name: payflow-payment
+    ports:
+      - "8085:8085"
+      - "50051:50051"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payflow_dev?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: payflow
+      SPRING_DATASOURCE_PASSWORD: payflow
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PAYFLOW_POSTGRES_HOST: postgres
+      PAYFLOW_POSTGRES_PORT: 5432
+      PAYFLOW_POSTGRES_USER: payflow
+      PAYFLOW_POSTGRES_PASSWORD: payflow
+      PAYFLOW_POSTGRES_DB_NAME: payflow_dev
+      PAYFLOW_REDIS_HOST: redis
+      PAYFLOW_REDIS_PORT: 6379
+      PAYFLOW_KAFKA_BROKERS: kafka:29092
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+      GRPC_CLIENT_ACCOUNT_SERVICE_ADDRESS: static://account-service:50052
+      GRPC_CLIENT_LEDGER_SERVICE_ADDRESS: static://ledger-service:50053
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      ledger-service:
+        condition: service_started
+
+  gateway-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.gateway
+    container_name: payflow-gateway
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      PAYFLOW_REDIS_HOST: redis
+      PAYFLOW_REDIS_PORT: 6379
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+      GRPC_CLIENT_PAYMENT_SERVICE_ADDRESS: static://payment-service:50051
+      GRPC_CLIENT_ACCOUNT_SERVICE_ADDRESS: static://account-service:50052
+      GRPC_CLIENT_LEDGER_SERVICE_ADDRESS: static://ledger-service:50053
+    depends_on:
+      redis:
+        condition: service_healthy
+      payment-service:
+        condition: service_started
+      account-service:
+        condition: service_started
+      ledger-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.notification
+    container_name: payflow-notification
+    ports:
+      - "8082:8082"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PAYFLOW_KAFKA_BROKERS: kafka:29092
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  reconciler-service:
+    build:
+      context: ..
+      dockerfile: deployments/docker/Dockerfile.reconciler
+    container_name: payflow-reconciler
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payflow_dev?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: payflow
+      SPRING_DATASOURCE_PASSWORD: payflow
+      PAYFLOW_POSTGRES_HOST: postgres
+      PAYFLOW_POSTGRES_PORT: 5432
+      PAYFLOW_POSTGRES_USER: payflow
+      PAYFLOW_POSTGRES_PASSWORD: payflow
+      PAYFLOW_POSTGRES_DB_NAME: payflow_dev
+      PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
