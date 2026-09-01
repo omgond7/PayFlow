@@ -340,6 +340,37 @@ public class AccountService {
     }
 
     /**
+     * Reverses a previous debit by retrieving the amount from the captured or existing hold.
+     *
+     * @param accountId Account UUID
+     * @param paymentId Payment UUID
+     * @return updated Account entity
+     */
+    @Transactional
+    public Account reverseDebit(UUID accountId, UUID paymentId) {
+        if (accountId == null) {
+            throw PayFlowException.validation("accountId must not be null");
+        }
+        if (paymentId == null) {
+            throw PayFlowException.validation("paymentId must not be null");
+        }
+
+        Optional<Hold> capturedHold = holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.CAPTURED);
+        if (capturedHold.isPresent()) {
+            return reverseDebit(accountId, paymentId, capturedHold.get().getAmount(), null);
+        }
+
+        Optional<Hold> activeHold = holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.ACTIVE);
+        if (activeHold.isPresent()) {
+            return reverseDebit(accountId, paymentId, activeHold.get().getAmount(), null);
+        }
+
+        throw PayFlowException.notFound(String.format(
+                "No hold record found for payment %s on account %s to determine reverse debit amount",
+                paymentId, accountId));
+    }
+
+    /**
      * Reverses a previous debit (compensation step in payment sagas or refund).
      *
      * @param accountId Account UUID
