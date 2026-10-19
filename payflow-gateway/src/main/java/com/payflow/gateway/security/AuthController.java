@@ -42,12 +42,16 @@ public class AuthController {
             }
 
             if (request.role() != null && !request.role().isBlank()) {
-                role = request.role().trim();
+                try {
+                    role = JwtTokenProvider.normalizeAndValidateRole(request.role());
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().build();
+                }
             }
         }
 
         String token = tokenProvider.generateToken(username, role);
-        return ResponseEntity.ok(new TokenResponse(token, "Bearer", username, role, 3600L));
+        return ResponseEntity.ok(new TokenResponse(token, "Bearer", username, role, tokenProvider.getTokenValiditySeconds()));
     }
 }
 

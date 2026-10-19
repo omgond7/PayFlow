@@ -4,15 +4,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.payflow.gateway.client.AccountGrpcClient;
 import com.payflow.gateway.client.LedgerGrpcClient;
 import com.payflow.gateway.client.PaymentGrpcClient;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +38,9 @@ public class SecurityIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Value("${payflow.jwt.secret}")
+    private String jwtSecret;
 
     @MockBean
     private PaymentGrpcClient paymentGrpcClient;
@@ -125,5 +134,136 @@ public class SecurityIntegrationTest {
         mockMvc.perform(get("/admin/dlq")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Requests with expired JWT token return 401 Unauthorized")
+    void testProtectedEndpoint_WithExpiredToken_Returns401() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String expiredToken = Jwts.builder()
+                .issuer(JwtTokenProvider.ISSUER)
+                .audience().add(JwtTokenProvider.AUDIENCE).and()
+                .subject("test-user")
+                .claim("role", "ROLE_USER")
+                .issuedAt(new Date(System.currentTimeMillis() - 7200000))
+                .expiration(new Date(System.currentTimeMillis() - 3600000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + expiredToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Requests with wrong issuer return 401 Unauthorized")
+    void testProtectedEndpoint_WithWrongIssuer_Returns401() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String wrongIssuerToken = Jwts.builder()
+                .issuer("malicious-issuer")
+                .audience().add(JwtTokenProvider.AUDIENCE).and()
+                .subject("test-user")
+                .claim("role", "ROLE_USER")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + wrongIssuerToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Requests with wrong audience return 401 Unauthorized")
+    void testProtectedEndpoint_WithWrongAudience_Returns401() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String wrongAudienceToken = Jwts.builder()
+                .issuer(JwtTokenProvider.ISSUER)
+                .audience().add("wrong-audience").and()
+                .subject("test-user")
+                .claim("role", "ROLE_USER")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + wrongAudienceToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Requests with token signed by untrusted key return 401 Unauthorized")
+    void testProtectedEndpoint_WithInvalidSignature_Returns401() throws Exception {
+        SecretKey attackerKey = Keys.hmacShaKeyFor(
+                "attacker-untrusted-key-signing-secret-key-32bytes-min-ok".getBytes(StandardCharsets.UTF_8));
+        String forgedToken = Jwts.builder()
+                .issuer(JwtTokenProvider.ISSUER)
+                .audience().add(JwtTokenProvider.AUDIENCE).and()
+                .subject("test-user")
+                .claim("role", "ROLE_USER")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600000))
+                .signWith(attackerKey)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + forgedToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Requests with missing role claim return 401 Unauthorized")
+    void testProtectedEndpoint_WithMissingRoleClaim_Returns401() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String noRoleToken = Jwts.builder()
+                .issuer(JwtTokenProvider.ISSUER)
+                .audience().add(JwtTokenProvider.AUDIENCE).and()
+                .subject("test-user")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + noRoleToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Requests with unexpected or unsupported role claim return 401 Unauthorized")
+    void testProtectedEndpoint_WithUnexpectedRoleClaim_Returns401() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String rogueRoleToken = Jwts.builder()
+                .issuer(JwtTokenProvider.ISSUER)
+                .audience().add(JwtTokenProvider.AUDIENCE).and()
+                .subject("test-user")
+                .claim("role", "ROLE_INTRUDER")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(get("/api/v1/accounts/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + rogueRoleToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/token with unsupported role returns 400 Bad Request")
+    void testAuthTokenEndpoint_WithUnsupportedRole_Returns400() throws Exception {
+        AuthController.TokenRequest request = new AuthController.TokenRequest("client-1", "ROLE_ROOT");
+
+        mockMvc.perform(post("/api/v1/auth/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
     }
 }

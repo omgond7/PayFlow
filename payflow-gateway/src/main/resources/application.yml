@@ -10,8 +10,8 @@ server:
 
 payflow:
   jwt:
-    secret: payflow-super-secret-production-signing-key-for-jwt-tokens-256bit-secure
-    expiration-ms: 3600000
+    secret: ${PAYFLOW_JWT_SECRET:}
+    expiration-ms: ${PAYFLOW_JWT_EXPIRATION_MS:3600000}
   ratelimit:
     requests-per-second: 100
 

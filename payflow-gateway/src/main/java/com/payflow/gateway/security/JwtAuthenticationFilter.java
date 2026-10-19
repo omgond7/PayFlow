@@ -45,20 +45,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(BEARER_PREFIX.length()).trim();
 
             if (tokenProvider.validateToken(token)) {
-                String username = tokenProvider.getUsernameFromToken(token);
-                String role = tokenProvider.getRoleFromToken(token);
+                try {
+                    String username = tokenProvider.getUsernameFromToken(token);
+                    String role = tokenProvider.getRoleFromToken(token);
 
-                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        username,
-                        null,
-                        Collections.singletonList(new SimpleGrantedAuthority(role))
-                );
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            username,
+                            null,
+                            Collections.singletonList(new SimpleGrantedAuthority(role))
+                    );
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-                log.debug("Authenticated user '{}' with role '{}' for request: {}", username, role, request.getRequestURI());
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    log.debug("Authenticated user '{}' with role '{}' for request: {}", username, role, request.getRequestURI());
+                } catch (Exception e) {
+                    log.warn("Failed to extract authentication from validated JWT: {}", e.getMessage());
+                    SecurityContextHolder.clearContext();
+                }
             } else {
                 log.debug("JWT token validation failed for request: {}", request.getRequestURI());
+                SecurityContextHolder.clearContext();
             }
         }
 

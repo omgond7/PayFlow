@@ -1,0 +1,11 @@
+# =============================================================================
+# PayFlow API Gateway - Local Development Profile
+# Activated via: --spring.profiles.active=dev or SPRING_PROFILES_ACTIVE=dev
+# =============================================================================
+payflow:
+  jwt:
+    # Explicit development signing key for local offline testing.
+    # WARNING: JwtTokenProvider strictly forbids and fails startup if this dev secret
+    # is supplied in production or staging profiles.
+    secret: "payflow-local-dev-insecure-jwt-signing-secret-key-32bytes-min"
+    expiration-ms: 86400000 # 24 hours for developer convenience

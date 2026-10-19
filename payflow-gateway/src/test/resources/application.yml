@@ -1,0 +1,15 @@
+# =============================================================================
+# PayFlow API Gateway - Test Profile Configuration
+# Used by unit and integration tests under src/test
+# =============================================================================
+spring:
+  application:
+    name: payflow-gateway-test
+
+payflow:
+  jwt:
+    # Dedicated secure test key (length >= 32 chars)
+    secret: "payflow-test-suite-secure-jwt-signing-key-32bytes-min-ok"
+    expiration-ms: 3600000
+  ratelimit:
+    requests-per-second: 10000

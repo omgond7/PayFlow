@@ -257,11 +257,12 @@ Experience PayFlow locally with copy-pasteable REST commands against the API Gat
 
 ### 1. Authenticate & Obtain Admin/User Token
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
+# Request a signed JWT Bearer token with ROLE_USER or ROLE_ADMIN
+curl -s -X POST http://localhost:8080/api/v1/auth/token \
   -H "Content-Type: application/json" \
   -d '{
-    "username": "admin",
-    "password": "adminPassword123"
+    "username": "admin-user",
+    "role": "ROLE_ADMIN"
   }' | jq .
 ```
 *Export the returned JWT token:*
@@ -394,7 +395,22 @@ PayFlow's test suite includes comprehensive chaos and concurrency verifications:
 - **`ReconciliationServiceTest`**: Validates that intentional ledger anomalies (unbalanced entries, missing outbox rows) are immediately flagged with high-priority discrepancy alerts.
 
 ### Security Best Practices
-- **Role-Based Access Control (RBAC)**: All administrative endpoints (`/api/v1/admin/**`) require `ROLE_ADMIN` authentication and method-level security (`@PreAuthorize`).
+- **Strict JWT Token & Claims Validation**: The API Gateway (`payflow-gateway`) enforces HMAC-SHA256 token verification. Every incoming token is strictly validated against:
+  - **Cryptographic Signature**: Verified using a 256-bit secret key.
+  - **Token Expiration**: Rejects expired tokens automatically without clock skew vulnerabilities.
+  - **Issuer Enforcement**: Strictly requires `iss == "payflow-gateway"`.
+  - **Audience Enforcement**: Strictly requires `aud` containing `"payflow-services"`.
+  - **Role Whitelisting**: Strictly parses and validates role claims against recognized system authorities (`ROLE_USER`, `ROLE_ADMIN`, `ROLE_SERVICE`). Missing, malformed, non-string, blank, or unrecognized roles are rejected with HTTP 401 Unauthorized.
+- **Fail-Fast Startup & Entropy Protection**:
+  - `JwtTokenProvider` strictly requires a minimum secret length of 32 characters (256 bits). If missing or too weak, application startup terminates immediately with a clear error message.
+  - In production and staging profiles (`prod`, `production`, `staging`), any attempt to use default or insecure development secrets fails startup immediately.
+  - Local development is provided an explicit, safe path via `--spring.profiles.active=dev` (in `application-dev.yml`).
+  - Production secrets should be generated using cryptographically secure tools:
+    ```bash
+    # Generate 256-bit (32-byte) hex secret:
+    openssl rand -hex 32
+    ```
+- **Role-Based Access Control (RBAC)**: All administrative endpoints (`/admin/**`) strictly require `ROLE_ADMIN` authentication and method-level security.
 - **Non-Root Containers**: Docker images run under an isolated, unprivileged system user (`payflow:payflow`).
 - **Constant-Time Verification**: Cryptographic and token verifications execute in constant time to thwart timing attacks.
 
