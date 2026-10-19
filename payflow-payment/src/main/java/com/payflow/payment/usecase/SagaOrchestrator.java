@@ -56,7 +56,7 @@ public class SagaOrchestrator {
     private final LedgerServicePort ledgerServicePort;
     private final PaymentStateMachineFactory stateMachineFactory;
     private final MeterRegistry meterRegistry;
-    private final com.payflow.common.outbox.OutboxWriter outboxWriter;
+    private final OutboxWriter outboxWriter;
     private final ExecutorService sagaExecutor;
 
     public SagaOrchestrator(
@@ -77,7 +77,7 @@ public class SagaOrchestrator {
             LedgerServicePort ledgerServicePort,
             PaymentStateMachineFactory stateMachineFactory,
             @Autowired(required = false) MeterRegistry meterRegistry,
-            @Autowired(required = false) com.payflow.common.outbox.OutboxWriter outboxWriter) {
+            @Autowired(required = false) OutboxWriter outboxWriter) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.sagaStepRepository = Objects.requireNonNull(sagaStepRepository, "sagaStepRepository must not be null");
         this.accountServicePort = Objects.requireNonNull(accountServicePort, "accountServicePort must not be null");

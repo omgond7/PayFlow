@@ -28,18 +28,18 @@ public class PaymentService {
     private static final String SAGA_START_EVENT = "saga.start";
 
     private final PaymentRepository paymentRepository;
-    private final com.payflow.common.outbox.OutboxWriter outboxWriter;
+    private final OutboxWriter outboxWriter;
     private final SagaOrchestrator sagaOrchestrator;
     private final java.util.concurrent.ExecutorService sagaExecutor;
 
-    public PaymentService(PaymentRepository paymentRepository, com.payflow.common.outbox.OutboxWriter outboxWriter) {
+    public PaymentService(PaymentRepository paymentRepository, OutboxWriter outboxWriter) {
         this(paymentRepository, outboxWriter, null);
     }
 
     @Autowired
     public PaymentService(
             PaymentRepository paymentRepository,
-            com.payflow.common.outbox.OutboxWriter outboxWriter,
+            OutboxWriter outboxWriter,
             @Autowired(required = false) SagaOrchestrator sagaOrchestrator) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter must not be null");
