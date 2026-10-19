@@ -19,6 +19,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -94,6 +95,58 @@ public class PaymentServiceTest {
         assertEquals(existingPayment, result);
         verify(paymentRepository, never()).save(any());
         verify(outboxWriter, never()).insertEvent(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("createPayment: same key with different amount throws CONFLICT")
+    void testCreatePayment_IdempotentConflict_DifferentAmount() {
+        Payment existingPayment = new Payment(UUID.randomUUID(), "idem-test-conflict-1", sourceAccountId, destAccountId, 5000L, "INR", "Original");
+        when(paymentRepository.findByIdempotencyKey("idem-test-conflict-1")).thenReturn(Optional.of(existingPayment));
+
+        PayFlowException ex = assertThrows(PayFlowException.class, () ->
+                paymentService.createPayment("idem-test-conflict-1", sourceAccountId, destAccountId, 9999L, "INR", "Mismatch", null));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertTrue(ex.getMessage().contains("Idempotency conflict"));
+    }
+
+    @Test
+    @DisplayName("createPayment: same key with different currency throws CONFLICT")
+    void testCreatePayment_IdempotentConflict_DifferentCurrency() {
+        Payment existingPayment = new Payment(UUID.randomUUID(), "idem-test-conflict-2", sourceAccountId, destAccountId, 5000L, "INR", "Original");
+        when(paymentRepository.findByIdempotencyKey("idem-test-conflict-2")).thenReturn(Optional.of(existingPayment));
+
+        PayFlowException ex = assertThrows(PayFlowException.class, () ->
+                paymentService.createPayment("idem-test-conflict-2", sourceAccountId, destAccountId, 5000L, "USD", "Mismatch", null));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertTrue(ex.getMessage().contains("Idempotency conflict"));
+    }
+
+    @Test
+    @DisplayName("createPayment: same key with different accounts throws CONFLICT")
+    void testCreatePayment_IdempotentConflict_DifferentAccounts() {
+        Payment existingPayment = new Payment(UUID.randomUUID(), "idem-test-conflict-3", sourceAccountId, destAccountId, 5000L, "INR", "Original");
+        when(paymentRepository.findByIdempotencyKey("idem-test-conflict-3")).thenReturn(Optional.of(existingPayment));
+
+        UUID differentDest = UUID.randomUUID();
+        PayFlowException ex = assertThrows(PayFlowException.class, () ->
+                paymentService.createPayment("idem-test-conflict-3", sourceAccountId, differentDest, 5000L, "INR", "Mismatch", null));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertTrue(ex.getMessage().contains("Idempotency conflict"));
+    }
+
+    @Test
+    @DisplayName("createPayment: concurrent race with different payload in DB throws CONFLICT")
+    void testCreatePayment_ConcurrentRace_DifferentPayloadThrowsConflict() {
+        Payment concurrentPayment = new Payment(UUID.randomUUID(), "idem-race-conflict", sourceAccountId, destAccountId, 8000L, "INR", "Concurrent");
+        when(paymentRepository.findByIdempotencyKey("idem-race-conflict"))
+                .thenReturn(Optional.empty(), Optional.of(concurrentPayment));
+        when(paymentRepository.save(any(Payment.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("Unique constraint violation"));
+
+        PayFlowException ex = assertThrows(PayFlowException.class, () ->
+                paymentService.createPayment("idem-race-conflict", sourceAccountId, destAccountId, 5000L, "INR", "Race", null));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertTrue(ex.getMessage().contains("Idempotency conflict"));
     }
 
     @Test

@@ -138,6 +138,35 @@ public class DlqServiceTest {
     }
 
     @Test
+    @DisplayName("reprocessMessage with explicit actor updates DB with reprocessed_by and records audit")
+    void testReprocessMessage_WithAuditedActor_Success() {
+        DlqMessage msg = new DlqMessage(
+                6L,
+                "payment.events",
+                "pay-66",
+                "{\"paymentId\":\"uuid-66\"}",
+                "Simulated error",
+                Instant.now(),
+                null
+        );
+
+        when(jdbcTemplate.queryForObject(anyString(), any(RowMapper.class), eq(6L)))
+                .thenReturn(msg);
+        when(jdbcTemplate.update(anyString(), eq("admin_alice"), eq(6L)))
+                .thenReturn(1);
+
+        boolean reprocessed = dlqService.reprocessMessage(6L, "admin_alice");
+
+        assertTrue(reprocessed);
+        verify(kafkaProducerService).publish(eq("payment.events"), eq("pay-66"), any(byte[].class));
+        verify(jdbcTemplate).update(
+                eq("UPDATE dead_letter_queue SET reprocessed_at = NOW(), reprocessed_by = ? WHERE id = ? AND reprocessed_at IS NULL"),
+                eq("admin_alice"),
+                eq(6L)
+        );
+    }
+
+    @Test
     @DisplayName("reprocessMessage throws 404 NOT_FOUND when record is missing")
     void testReprocessMessage_NotFound() {
         when(jdbcTemplate.queryForObject(anyString(), any(RowMapper.class), eq(100L)))

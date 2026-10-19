@@ -62,5 +62,16 @@ public interface PaymentRepository {
      * @return List of matching Payment entities
      */
     java.util.List<Payment> findStuckPayments(java.util.Collection<PaymentStatus> statuses, java.time.Instant updatedBefore);
+
+    /**
+     * Atomically claims an exclusive recovery lease on a stalled payment using optimistic version fencing.
+     * Increments version and refreshes updated_at timestamp.
+     *
+     * @param paymentId Current payment UUID
+     * @param version   Expected entity version at read time
+     * @param cutoff    Maximum updated_at timestamp cutoff
+     * @return 1 if successfully leased, 0 if raced or modified by active saga owner
+     */
+    int claimForRecovery(UUID paymentId, int version, java.time.Instant cutoff);
 }
 

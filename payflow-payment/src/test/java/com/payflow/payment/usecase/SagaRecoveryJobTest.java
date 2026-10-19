@@ -62,6 +62,9 @@ public class SagaRecoveryJobTest {
 
         sourceAccountId = UUID.randomUUID();
         destAccountId = UUID.randomUUID();
+
+        org.mockito.Mockito.lenient().when(paymentRepository.claimForRecovery(any(), org.mockito.ArgumentMatchers.anyInt(), any()))
+                .thenReturn(1);
     }
 
     @Test

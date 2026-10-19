@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Instant;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,7 +74,7 @@ public class AdminDlqControllerTest {
     @Test
     @DisplayName("POST /admin/dlq/{id}/reprocess succeeds with 200 OK")
     void testReprocessMessage_Success() throws Exception {
-        when(dlqService.reprocessMessage(42L)).thenReturn(true);
+        when(dlqService.reprocessMessage(eq(42L), any())).thenReturn(true);
 
         mockMvc.perform(post("/admin/dlq/42/reprocess")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -80,14 +82,14 @@ public class AdminDlqControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.status").value("REPROCESSED"));
 
-        verify(dlqService).reprocessMessage(42L);
+        verify(dlqService).reprocessMessage(eq(42L), any());
     }
 
     @Test
     @DisplayName("POST /admin/dlq/{id}/reprocess returns 404 when message not found")
     void testReprocessMessage_NotFound() throws Exception {
         doThrow(PayFlowException.notFound("DLQ entry 999 not found"))
-                .when(dlqService).reprocessMessage(999L);
+                .when(dlqService).reprocessMessage(eq(999L), any());
 
         mockMvc.perform(post("/admin/dlq/999/reprocess")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -99,7 +101,7 @@ public class AdminDlqControllerTest {
     @DisplayName("POST /admin/dlq/{id}/reprocess returns 409 when message already reprocessed")
     void testReprocessMessage_Conflict() throws Exception {
         doThrow(PayFlowException.conflict("DLQ entry 5 already reprocessed"))
-                .when(dlqService).reprocessMessage(5L);
+                .when(dlqService).reprocessMessage(eq(5L), any());
 
         mockMvc.perform(post("/admin/dlq/5/reprocess")
                         .contentType(MediaType.APPLICATION_JSON))

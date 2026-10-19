@@ -99,6 +99,15 @@ public class SagaRecoveryService {
 
         for (Payment payment : stuckPayments) {
             try {
+                // Optimistic recovery lease claim: prevents worker races and races with active saga threads
+                int claimed = paymentRepository.claimForRecovery(payment.getId(), payment.getVersion(), cutoff);
+                if (claimed == 0) {
+                    log.info("Recovery lease claim skipped for payment {} (version {}). Another worker or active saga is processing it.",
+                            payment.getId(), payment.getVersion());
+                    continue;
+                }
+                payment.setVersion(payment.getVersion() + 1);
+
                 if (IN_FLIGHT_COMPENSATION_STATUSES.contains(payment.getStatus())) {
                     log.info("Resuming compensation for stalled payment {} (status: {})", payment.getId(), payment.getStatus());
                     sagaOrchestrator.compensate(payment, 5);

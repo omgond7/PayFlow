@@ -130,7 +130,7 @@ public class ReconciliationServiceImpl implements ReconciliationService {
                     p.source_account_id,
                     p.dest_account_id,
                     p.status AS payment_status,
-                    lt.id AS ledger_txn_id,
+                    COUNT(DISTINCT lt.id) AS txn_count,
                     COUNT(le.id) AS entry_count,
                     COALESCE(SUM(le.amount), 0) AS entry_sum,
                     COALESCE(SUM(CASE WHEN le.account_id = p.source_account_id THEN le.amount ELSE 0 END), 0) AS debit_entry_amount,
@@ -153,7 +153,7 @@ public class ReconciliationServiceImpl implements ReconciliationService {
                 params.add(lastPaymentId);
             }
 
-            sql.append(" GROUP BY p.id, p.amount, p.currency, p.source_account_id, p.dest_account_id, p.status, lt.id");
+            sql.append(" GROUP BY p.id, p.amount, p.currency, p.source_account_id, p.dest_account_id, p.status");
             sql.append(" ORDER BY p.id ASC LIMIT ?");
             params.add(batchSize);
 
@@ -171,19 +171,30 @@ public class ReconciliationServiceImpl implements ReconciliationService {
                         batchPaymentIds.add(paymentId);
 
                         long paymentAmount = rs.getLong("payment_amount");
-                        String ledgerTxnIdStr = rs.getString("ledger_txn_id");
+                        int txnCount = rs.getInt("txn_count");
                         int entryCount = rs.getInt("entry_count");
                         long entrySum = rs.getLong("entry_sum");
                         long debitEntryAmount = rs.getLong("debit_entry_amount");
                         long creditEntryAmount = rs.getLong("credit_entry_amount");
 
-                        if (ledgerTxnIdStr == null) {
+                        if (txnCount == 0) {
                             recordMismatch(mismatches, totalMismatchCount, new ReconciliationMismatch(
                                     paymentId,
                                     MismatchType.MISSING_LEDGER_TRANSACTION,
                                     "1 ledger_transactions row for payment " + paymentId,
-                                    "null",
+                                    "0 transactions",
                                     "Completed payment has no corresponding ledger transaction"
+                            ));
+                            return;
+                        }
+
+                        if (txnCount > 1) {
+                            recordMismatch(mismatches, totalMismatchCount, new ReconciliationMismatch(
+                                    paymentId,
+                                    MismatchType.DUPLICATE_LEDGER_TRANSACTION,
+                                    "1 ledger_transactions row for payment " + paymentId,
+                                    txnCount + " transactions",
+                                    "Completed payment has duplicate ledger transactions"
                             ));
                             return;
                         }

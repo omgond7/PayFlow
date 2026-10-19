@@ -256,6 +256,37 @@ public class ReconciliationServiceTest {
         assertEquals(MismatchType.MISSING_OUTBOX_EVENT, report.mismatches().get(0).mismatchType());
     }
 
+    @Test
+    @DisplayName("Should detect DUPLICATE_LEDGER_TRANSACTION when payment has multiple ledger transactions")
+    void testReconciliation_DuplicateLedgerTransactions() {
+        UUID paymentId = UUID.randomUUID();
+        UUID sourceAccountId = UUID.randomUUID();
+        UUID destAccountId = UUID.randomUUID();
+        UUID txn1 = UUID.randomUUID();
+        UUID txn2 = UUID.randomUUID();
+        long amount = 1000L;
+
+        insertPayment(paymentId, amount, sourceAccountId, destAccountId, "COMPLETED");
+        insertLedgerTransaction(txn1, paymentId);
+        insertLedgerEntry(txn1, sourceAccountId, -amount, 99000L);
+        insertLedgerEntry(txn1, destAccountId, amount, 101000L);
+
+        // Second transaction for the same payment
+        insertLedgerTransaction(txn2, paymentId);
+        insertLedgerEntry(txn2, sourceAccountId, -amount, 98000L);
+        insertLedgerEntry(txn2, destAccountId, amount, 102000L);
+
+        insertOutboxEvent("payment", paymentId.toString(), "payment.completed");
+
+        ReconciliationReport report = reconciliationService.reconcile();
+
+        assertNotNull(report);
+        assertEquals(1, report.checkedCount());
+        assertEquals(1, report.mismatchCount());
+        assertEquals(MismatchType.DUPLICATE_LEDGER_TRANSACTION, report.mismatches().get(0).mismatchType());
+        assertEquals(paymentId, report.mismatches().get(0).paymentId());
+    }
+
     private void insertPayment(UUID id, long amount, UUID sourceAccountId, UUID destAccountId, String status) {
         jdbcTemplate.update(
                 "INSERT INTO payments (id, amount, currency, source_account_id, dest_account_id, status) VALUES (?, ?, 'INR', ?, ?, ?)",

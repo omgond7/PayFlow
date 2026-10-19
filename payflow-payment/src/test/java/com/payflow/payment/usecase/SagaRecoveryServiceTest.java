@@ -18,6 +18,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,7 +56,7 @@ public class SagaRecoveryServiceTest {
     }
 
     @Test
-    @DisplayName("recoverStuckPayments: resumes forward execution for in-flight forward payments")
+    @DisplayName("recoverStuckPayments: claims lease and resumes forward execution for in-flight forward payments")
     void testRecoverStuckPayments_ResumesForwardPayments() {
         Payment p1 = new Payment(UUID.randomUUID(), "key-1", UUID.randomUUID(), UUID.randomUUID(), 1000L, "INR", "Stuck created");
         p1.setStatus(PaymentStatus.CREATED);
@@ -63,17 +65,20 @@ public class SagaRecoveryServiceTest {
         p2.setStatus(PaymentStatus.HOLDING);
 
         when(paymentRepository.findStuckPayments(any(), any())).thenReturn(List.of(p1, p2));
+        when(paymentRepository.claimForRecovery(any(), anyInt(), any())).thenReturn(1);
 
         int recovered = recoveryService.recoverStuckPayments(Duration.ofSeconds(45));
 
         assertEquals(2, recovered);
+        verify(paymentRepository).claimForRecovery(eq(p1.getId()), eq(p1.getVersion() - 1), any());
+        verify(paymentRepository).claimForRecovery(eq(p2.getId()), eq(p2.getVersion() - 1), any());
         verify(sagaOrchestrator).executePayment(p1);
         verify(sagaOrchestrator).executePayment(p2);
         verify(sagaOrchestrator, never()).compensate(any(), any(int.class));
     }
 
     @Test
-    @DisplayName("recoverStuckPayments: resumes compensation for failed/compensating payments")
+    @DisplayName("recoverStuckPayments: claims lease and resumes compensation for failed/compensating payments")
     void testRecoverStuckPayments_ResumesCompensations() {
         Payment p1 = new Payment(UUID.randomUUID(), "key-3", UUID.randomUUID(), UUID.randomUUID(), 3000L, "INR", "Stuck failed");
         p1.setStatus(PaymentStatus.FAILED);
@@ -82,6 +87,7 @@ public class SagaRecoveryServiceTest {
         p2.setStatus(PaymentStatus.COMPENSATING);
 
         when(paymentRepository.findStuckPayments(any(), any())).thenReturn(List.of(p1, p2));
+        when(paymentRepository.claimForRecovery(any(), anyInt(), any())).thenReturn(1);
 
         int recovered = recoveryService.recoverStuckPayments(Duration.ofSeconds(60));
 
@@ -89,6 +95,23 @@ public class SagaRecoveryServiceTest {
         verify(sagaOrchestrator).compensate(p1, 5);
         verify(sagaOrchestrator).compensate(p2, 5);
         verify(sagaOrchestrator, never()).executePayment(any());
+    }
+
+    @Test
+    @DisplayName("recoverStuckPayments: skips payment when concurrent recovery race causes claim to return 0")
+    void testRecoverStuckPayments_ConcurrentRace_ClaimReturnsZero_Skips() {
+        Payment p1 = new Payment(UUID.randomUUID(), "key-raced", UUID.randomUUID(), UUID.randomUUID(), 1000L, "INR", "Raced payment");
+        p1.setStatus(PaymentStatus.CREATED);
+
+        when(paymentRepository.findStuckPayments(any(), any())).thenReturn(List.of(p1));
+        // Another recovery worker or active saga won the lease claim race (returns 0)
+        when(paymentRepository.claimForRecovery(eq(p1.getId()), eq(p1.getVersion()), any())).thenReturn(0);
+
+        int recovered = recoveryService.recoverStuckPayments(Duration.ofSeconds(60));
+
+        assertEquals(0, recovered, "Must skip execution when lease claim fails");
+        verify(sagaOrchestrator, never()).executePayment(any());
+        verify(sagaOrchestrator, never()).compensate(any(), anyInt());
     }
 
     @Test
@@ -101,6 +124,7 @@ public class SagaRecoveryServiceTest {
         p2.setStatus(PaymentStatus.CREATED);
 
         when(paymentRepository.findStuckPayments(any(), any())).thenReturn(List.of(p1, p2));
+        when(paymentRepository.claimForRecovery(any(), anyInt(), any())).thenReturn(1);
         doThrow(new RuntimeException("Transient DB issue")).when(sagaOrchestrator).executePayment(p1);
 
         int recovered = recoveryService.recoverStuckPayments(Duration.ofSeconds(60));

@@ -10,16 +10,18 @@ import java.util.Objects;
 /**
  * Encapsulates a cached HTTP/RPC response for idempotent request replays.
  *
- * @param statusCode the HTTP status code (e.g. 200, 201)
- * @param body       the serialized raw payload bytes
- * @param headers    the HTTP response headers (e.g. Content-Type)
- * @param createdAt  timestamp when the response was generated and stored
+ * @param statusCode   the HTTP status code (e.g. 200, 201)
+ * @param body         the serialized raw payload bytes
+ * @param headers      the HTTP response headers (e.g. Content-Type)
+ * @param createdAt    timestamp when the response was generated and stored
+ * @param payloadHash  SHA-256 hexadecimal hash of the original request payload for conflict detection
  */
 public record CachedResponse(
         int statusCode,
         byte[] body,
         Map<String, List<String>> headers,
-        Instant createdAt
+        Instant createdAt,
+        String payloadHash
 ) {
     public CachedResponse {
         if (headers == null) {
@@ -30,8 +32,16 @@ public record CachedResponse(
         }
     }
 
+    public CachedResponse(int statusCode, byte[] body, Map<String, List<String>> headers, Instant createdAt) {
+        this(statusCode, body, headers, createdAt, null);
+    }
+
     public CachedResponse(int statusCode, byte[] body, Instant createdAt) {
-        this(statusCode, body, Collections.emptyMap(), createdAt);
+        this(statusCode, body, Collections.emptyMap(), createdAt, null);
+    }
+
+    public CachedResponse(int statusCode, byte[] body, Instant createdAt, String payloadHash) {
+        this(statusCode, body, Collections.emptyMap(), createdAt, payloadHash);
     }
 
     @Override
@@ -41,14 +51,14 @@ public record CachedResponse(
         return statusCode == that.statusCode &&
                 Arrays.equals(body, that.body) &&
                 Objects.equals(headers, that.headers) &&
-                Objects.equals(createdAt, that.createdAt);
+                Objects.equals(createdAt, that.createdAt) &&
+                Objects.equals(payloadHash, that.payloadHash);
     }
 
     @Override
     public int hashCode() {
-        int result = Objects.hash(statusCode, headers, createdAt);
+        int result = Objects.hash(statusCode, headers, createdAt, payloadHash);
         result = 31 * result + Arrays.hashCode(body);
         return result;
     }
 }
-

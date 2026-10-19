@@ -52,6 +52,9 @@ public class DlqService {
     private static final String UPDATE_REPROCESSED_SQL =
             "UPDATE dead_letter_queue SET reprocessed_at = NOW() WHERE id = ? AND reprocessed_at IS NULL";
 
+    private static final String UPDATE_REPROCESSED_WITH_ACTOR_SQL =
+            "UPDATE dead_letter_queue SET reprocessed_at = NOW(), reprocessed_by = ? WHERE id = ? AND reprocessed_at IS NULL";
+
     private static final String COUNT_UNPROCESSED_SQL =
             "SELECT COUNT(*) FROM dead_letter_queue WHERE reprocessed_at IS NULL";
 
@@ -126,6 +129,19 @@ public class DlqService {
      */
     @Transactional
     public boolean reprocessMessage(Long id) {
+        return reprocessMessage(id, null);
+    }
+
+    /**
+     * Reprocesses a poison-pill message by re-publishing it to its origin topic, marking it reprocessed,
+     * and recording an audit trail of the authorized operator.
+     *
+     * @param id            primary ID of the DLQ row
+     * @param reprocessedBy authenticated principal or operator identifier triggering the replay
+     * @return true if successfully reprocessed
+     */
+    @Transactional
+    public boolean reprocessMessage(Long id, String reprocessedBy) {
         if (id == null) {
             throw PayFlowException.validation("DLQ message ID must not be null");
         }
@@ -148,20 +164,34 @@ public class DlqService {
             throw PayFlowException.internal("KafkaProducerService is not configured for DLQ replay", null);
         }
 
+        String actor = reprocessedBy != null && !reprocessedBy.isBlank() ? reprocessedBy : "system";
+        log.info("DLQ replay initiated: id={}, topic={}, key={}, actor={}", id, msg.topic(), msg.msgKey(), actor);
+
         try {
             byte[] payloadBytes = msg.payload() != null ? msg.payload().getBytes(StandardCharsets.UTF_8) : new byte[0];
             kafkaProducerService.publish(msg.topic(), msg.msgKey(), payloadBytes);
 
-            int rowsUpdated = jdbcTemplate.update(UPDATE_REPROCESSED_SQL, id);
+            int rowsUpdated;
+            if (reprocessedBy != null && !reprocessedBy.isBlank()) {
+                try {
+                    rowsUpdated = jdbcTemplate.update(UPDATE_REPROCESSED_WITH_ACTOR_SQL, actor, id);
+                } catch (Exception ex) {
+                    log.debug("Falling back to standard reprocessed marker without actor column: {}", ex.getMessage());
+                    rowsUpdated = jdbcTemplate.update(UPDATE_REPROCESSED_SQL, id);
+                }
+            } else {
+                rowsUpdated = jdbcTemplate.update(UPDATE_REPROCESSED_SQL, id);
+            }
+
             if (rowsUpdated == 0) {
                 log.warn("DLQ message {} reprocess marker was not updated (possibly raced)", id);
             }
 
-            log.info("Successfully reprocessed DLQ entry: id={}, topic={}, key={}", id, msg.topic(), msg.msgKey());
+            log.info("Successfully reprocessed DLQ entry: id={}, topic={}, key={}, actor={}", id, msg.topic(), msg.msgKey(), actor);
             incrementMetric("success");
             return true;
         } catch (Exception ex) {
-            log.error("Failed to reprocess DLQ entry {}: {}", id, ex.getMessage(), ex);
+            log.error("Failed to reprocess DLQ entry {} by actor {}: {}", id, actor, ex.getMessage(), ex);
             incrementMetric("error");
             if (ex instanceof PayFlowException pfe) {
                 throw pfe;

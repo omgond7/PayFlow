@@ -133,6 +133,7 @@ public class PaymentService {
         // Idempotency check
         Optional<Payment> existing = paymentRepository.findByIdempotencyKey(normalizedKey);
         if (existing.isPresent()) {
+            validateExistingPaymentPayload(existing.get(), sourceAccountId, destAccountId, amount, normalizedCurrency);
             log.info("Idempotent payment creation request with key: {}", normalizedKey);
             return existing.get();
         }
@@ -157,6 +158,7 @@ public class PaymentService {
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             Optional<Payment> concurrent = paymentRepository.findByIdempotencyKey(normalizedKey);
             if (concurrent.isPresent()) {
+                validateExistingPaymentPayload(concurrent.get(), sourceAccountId, destAccountId, amount, normalizedCurrency);
                 log.info("Idempotent replay detected during concurrent race for payment key: {}", normalizedKey);
                 return concurrent.get();
             }
@@ -243,5 +245,24 @@ public class PaymentService {
         }
         return paymentRepository.findByIdempotencyKey(idempotencyKey.trim())
                 .orElseThrow(() -> PayFlowException.notFound("Payment not found for idempotency key: " + idempotencyKey));
+    }
+
+    private void validateExistingPaymentPayload(
+            Payment existing,
+            UUID sourceAccountId,
+            UUID destAccountId,
+            long amount,
+            String currency) {
+        if (!existing.getSourceAccountId().equals(sourceAccountId) ||
+                !existing.getDestAccountId().equals(destAccountId) ||
+                existing.getAmount() != amount ||
+                !existing.getCurrency().equalsIgnoreCase(currency)) {
+            throw PayFlowException.conflict(String.format(
+                    "Idempotency conflict: key '%s' was already used with a different payment payload (existing: [amount=%d, currency=%s, src=%s, dst=%s] vs incoming: [amount=%d, currency=%s, src=%s, dst=%s])",
+                    existing.getIdempotencyKey(),
+                    existing.getAmount(), existing.getCurrency(), existing.getSourceAccountId(), existing.getDestAccountId(),
+                    amount, currency, sourceAccountId, destAccountId
+            ));
+        }
     }
 }

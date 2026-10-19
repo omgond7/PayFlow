@@ -56,5 +56,11 @@ public class JpaPaymentRepository implements PaymentRepository {
     public java.util.List<Payment> findStuckPayments(java.util.Collection<PaymentStatus> statuses, java.time.Instant updatedBefore) {
         return repository.findByStatusInAndUpdatedAtBefore(statuses, updatedBefore);
     }
+
+    @Override
+    @Transactional
+    public int claimForRecovery(UUID paymentId, int version, java.time.Instant cutoff) {
+        return repository.claimForRecovery(paymentId, version, cutoff);
+    }
 }
 

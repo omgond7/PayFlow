@@ -16,6 +16,8 @@ jmh-result*.json
 # Binaries & Distribution
 bin/
 dist/
+.bin/
+**/.bin/
 
 # Environment variables & secrets
 .env

@@ -48,6 +48,7 @@
 - [Full Observability, Distributed Tracing & Metrics](#-full-observability-distributed-tracing--metrics)
 - [Quick Start Guide & Developer Tooling](#-quick-start-guide--developer-tooling)
 - [Production Readiness, Security & Chaos Verification](#-production-readiness-security--chaos-verification)
+- [Operational Hardening & Distributed Guarantees](#-operational-hardening--distributed-guarantees)
 
 ---
 
@@ -413,6 +414,49 @@ PayFlow's test suite includes comprehensive chaos and concurrency verifications:
 - **Role-Based Access Control (RBAC)**: All administrative endpoints (`/admin/**`) strictly require `ROLE_ADMIN` authentication and method-level security.
 - **Non-Root Containers**: Docker images run under an isolated, unprivileged system user (`payflow:payflow`).
 - **Constant-Time Verification**: Cryptographic and token verifications execute in constant time to thwart timing attacks.
+
+---
+
+## 🔒 Operational Hardening & Distributed Guarantees
+
+### 1. Client IP Derivation & Rate Limiting (Token Bucket)
+- **Zero Public Header Trust**: Arbitrary `X-Forwarded-For` or `X-Real-IP` headers from untrusted connections are discarded immediately. If no trusted reverse proxies are configured (`TRUSTED_PROXIES` is empty), the gateway strictly binds rate limiting to the direct socket connection's remote IP.
+- **Right-to-Left Proxy Traversal**: When `payflow.ratelimit.trusted-proxies` contains trusted IP/CIDR masks (e.g. cloud ALBs, ingress controllers), the forwarding chain is evaluated right-to-left. The client IP is identified as the first hop immediately preceding the trusted proxy boundary, eliminating proxy spoofing vulnerabilities.
+- **True Continuous Token Bucket**: Rather than vulnerable fixed-window counters that allow 2x traffic bursts at boundary edges, PayFlow implements an atomic Redis Lua token bucket. Tokens refill continuously according to elapsed wall-clock milliseconds:
+  $$\text{refill} = \min\left(\text{capacity}, \text{current} + \frac{\Delta t \times \text{refill\_rate}}{1000}\right)$$
+- **Transparent Outage Degradation**: If Redis becomes unreachable, the gateway fails open gracefully to an in-memory `ConcurrentHashMap`-backed token bucket per instance. To avoid misleading cross-instance guarantees, the gateway emits an explicit diagnostic response header:
+  `X-RateLimit-Fallback: local`
+- **Standard Telemetry Headers**: All downstream responses emit `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and when throttled (HTTP 429), `Retry-After: 1`.
+
+### 2. Distributed Idempotency & Conflict Detection
+- **Multi-Tenant Key Scoping**: Idempotency records are strictly scoped as `{principal}:{method}:{uri}:{key}`. This prevents cross-tenant key hijacking and cross-endpoint key reuse attacks.
+- **SHA-256 Payload Conflict Detection**: When a client provides an `Idempotency-Key`, the gateway computes a SHA-256 digest of the raw request payload. If a duplicate key is submitted with conflicting parameters (e.g., changed amount or destination), PayFlow rejects the request with **HTTP 409 Conflict** (`IDEMPOTENCY_CONFLICT`) rather than silently returning mismatched data or replaying mutated operations.
+- **Complete Response Lifecycle**:
+  - `IN_PROGRESS`: Concurrent duplicate requests within 30 seconds are rejected with HTTP 409 (`Concurrent request with same idempotency key is already in progress`).
+  - `COMPLETED`: 2xx and 4xx responses are cached for 24 hours and replayed with identical payload and status.
+  - `FAILED_TRANSIENT`: 5xx server errors and unhandled exceptions are never cached, allowing clients to safely retry after transient infrastructure hiccups.
+  - `OVERSIZED`: Responses exceeding 64KB bypass Redis caching to protect cluster memory from OOM pressure while logging an audit warning.
+- **Durable Ground Truth**: Redis locks and caches accelerate gateway coordination, but **PostgreSQL's durable `UNIQUE (idempotency_key)` constraint is the ultimate source of truth**. Even under complete Redis cache loss, duplicate financial side-effects are physically impossible. Locks are released using atomic fencing tokens to eliminate stale lock release races.
+
+### 3. Financial Invariants & Atomic Saga Recovery
+- **Exact Minor Units**: All monetary values are represented as 64-bit integer minor units (`long` / `BIGINT`, e.g., cents or paise). Floating-point math is physically forbidden across the codebase.
+- **Atomic Double-Entry Conservation**: Every ledger transaction atomically writes balancing debit and credit entries ($\sum \text{debits} + \sum \text{credits} = 0$).
+- **Append-Only Immutability**: Ledger tables are strictly append-only. No `UPDATE` or `DELETE` operations are permitted; accounting reversals require explicit, compensating transaction legs with deterministic idempotency keys.
+- **Atomic Saga Recovery Claiming**: To prevent background recovery workers from racing with active saga orchestrators or other distributed recovery nodes, payments are leased atomically via conditional database updates:
+  ```sql
+  UPDATE payments 
+  SET version = version + 1, updated_at = NOW() 
+  WHERE id = :id AND version = :version AND updated_at <= :cutoff
+  ```
+  If zero rows are updated, the worker immediately aborts the recovery attempt.
+
+### 4. At-Least-Once Delivery, DLQ Auditing & Reconciliation
+- **Delivery Semantics (At-Least-Once)**: PayFlow uses the Transactional Outbox pattern with PostgreSQL `FOR UPDATE SKIP LOCKED`. Because distributed transactions (XA) between PostgreSQL and Apache Kafka are deliberately avoided for latency and partition tolerance, message delivery is strictly **At-Least-Once**. In the event of a node crash between Kafka publish and outbox row commit, events are safely redelivered. Downstream consumers and ledger writers rely on database idempotency keys to guarantee idempotent side-effects.
+- **Auditable & Authorized DLQ Reprocessing**: Poison messages routed to `dead_letter_queue` require `ROLE_ADMIN` authentication. Reprocessing requests capture the authenticated operator principal (`reprocessed_by`), log structured audit events, and use row-level locks to prevent duplicate concurrent replay.
+- **Automated Financial Reconciliation**: The `payflow-reconciler` service executes automated keyset-paginated audit runs across payments, ledger transactions, and outbox tables. It categorizes discrepancies into distinct, actionable alerts:
+  - **Missing Data**: `MISSING_LEDGER_TRANSACTION`, `EMPTY_LEDGER_ENTRIES`, `MISSING_OUTBOX_EVENT`
+  - **Duplicated Data**: `DUPLICATE_LEDGER_TRANSACTION`
+  - **Unbalanced Data**: `UNBALANCED_LEDGER_ENTRIES`, `DEBIT_AMOUNT_MISMATCH`, `CREDIT_AMOUNT_MISMATCH`
 
 ---
 

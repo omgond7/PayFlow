@@ -32,5 +32,10 @@ public enum MismatchType {
     /**
      * A completed payment has no corresponding published outbox event.
      */
-    MISSING_OUTBOX_EVENT
+    MISSING_OUTBOX_EVENT,
+
+    /**
+     * Multiple ledger transactions exist for a single completed payment.
+     */
+    DUPLICATE_LEDGER_TRANSACTION
 }

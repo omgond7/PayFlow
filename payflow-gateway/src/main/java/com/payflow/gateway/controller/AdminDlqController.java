@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -64,9 +65,12 @@ public class AdminDlqController {
      * @param id the DLQ entry primary key
      */
     @PostMapping("/{id}/reprocess")
-    public ResponseEntity<DlqReprocessResponseDto> reprocessMessage(@PathVariable("id") Long id) {
-        log.info("Admin request to reprocess DLQ message: id={}", id);
-        dlqService.reprocessMessage(id);
+    public ResponseEntity<DlqReprocessResponseDto> reprocessMessage(
+            @PathVariable("id") Long id,
+            Principal principal) {
+        String actor = (principal != null && principal.getName() != null) ? principal.getName() : "admin";
+        log.info("Admin request to reprocess DLQ message: id={}, actor={}", id, actor);
+        dlqService.reprocessMessage(id, actor);
         return ResponseEntity.ok(DlqReprocessResponseDto.success(id));
     }
 
