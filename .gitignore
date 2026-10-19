@@ -24,6 +24,7 @@ dist/
 
 # IDEs & Editors
 .idea/
+.run/
 *.iml
 *.iws
 *.ipr
@@ -38,10 +39,14 @@ dist/
 *.swp
 *.swo
 *.tmp
+*.orig
+*.rej
 
 # Temporary & Crash Dumps
 hs_err_pid*
 replay_pid*
+.attach_pid*
+crash*.log
 
 # Docker & Local Overrides
 docker-compose.override.yml
