@@ -79,4 +79,20 @@ public class PaymentMigrationTest {
         assertTrue(sql.contains("idx_outbox_unpublished"), "V3 must create index for unpublished events");
         assertTrue(sql.contains("WHERE published_at IS NULL"), "V3 must define partial index where published_at IS NULL");
     }
+
+    @Test
+    void testV4MigrationScriptContainsDeadLetterQueueAndIndexes() throws IOException {
+        ClassPathResource resource = new ClassPathResource("db/migration/V4__create_dead_letter_queue.sql");
+        assertTrue(resource.exists(), "V4__create_dead_letter_queue.sql must exist in db/migration/");
+
+        String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertNotNull(sql);
+
+        assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS dead_letter_queue"), "V4 must create dead_letter_queue table");
+        assertTrue(sql.contains("payload        JSONB NOT NULL"), "V4 must have JSONB payload column");
+        assertTrue(sql.contains("error_msg      TEXT NOT NULL"), "V4 must have error_msg column");
+        assertTrue(sql.contains("idx_dlq_topic"), "V4 must create index on topic");
+        assertTrue(sql.contains("idx_dlq_unprocessed"), "V4 must create partial index on unprocessed messages");
+        assertTrue(sql.contains("WHERE reprocessed_at IS NULL"), "V4 must define partial index where reprocessed_at IS NULL");
+    }
 }

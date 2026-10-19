@@ -13,5 +13,9 @@ public enum PaymentStatus {
     COMPLETED,
     FAILED,
     COMPENSATING,
-    COMPENSATED
+    COMPENSATED;
+
+    public boolean isTerminal() {
+        return this == COMPLETED || this == FAILED || this == COMPENSATED;
+    }
 }

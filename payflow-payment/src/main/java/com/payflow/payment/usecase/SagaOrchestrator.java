@@ -16,7 +16,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -43,7 +43,7 @@ import java.util.concurrent.TimeoutException;
  */
 @Service
 @SuppressWarnings("null")
-public class SagaOrchestrator implements DisposableBean {
+public class SagaOrchestrator {
 
     private static final Logger log = LoggerFactory.getLogger(SagaOrchestrator.class);
     private static final long STEP_TIMEOUT_SECONDS = 30L;
@@ -56,7 +56,7 @@ public class SagaOrchestrator implements DisposableBean {
     private final LedgerServicePort ledgerServicePort;
     private final PaymentStateMachineFactory stateMachineFactory;
     private final MeterRegistry meterRegistry;
-    private final OutboxWriter outboxWriter;
+    private final com.payflow.common.outbox.OutboxWriter outboxWriter;
     private final ExecutorService sagaExecutor;
 
     public SagaOrchestrator(
@@ -77,7 +77,7 @@ public class SagaOrchestrator implements DisposableBean {
             LedgerServicePort ledgerServicePort,
             PaymentStateMachineFactory stateMachineFactory,
             @Autowired(required = false) MeterRegistry meterRegistry,
-            @Autowired(required = false) OutboxWriter outboxWriter) {
+            @Autowired(required = false) com.payflow.common.outbox.OutboxWriter outboxWriter) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.sagaStepRepository = Objects.requireNonNull(sagaStepRepository, "sagaStepRepository must not be null");
         this.accountServicePort = Objects.requireNonNull(accountServicePort, "accountServicePort must not be null");
@@ -438,7 +438,7 @@ public class SagaOrchestrator implements DisposableBean {
         }
     }
 
-    @Override
+    @PreDestroy
     public void destroy() {
         if (sagaExecutor != null && !sagaExecutor.isShutdown()) {
             log.info("Shutting down SagaOrchestrator dedicated thread pool");

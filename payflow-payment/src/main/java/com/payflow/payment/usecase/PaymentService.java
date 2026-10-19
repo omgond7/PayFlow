@@ -28,16 +28,28 @@ public class PaymentService {
     private static final String SAGA_START_EVENT = "saga.start";
 
     private final PaymentRepository paymentRepository;
-    private final OutboxWriter outboxWriter;
+    private final com.payflow.common.outbox.OutboxWriter outboxWriter;
+    private final SagaOrchestrator sagaOrchestrator;
+    private final java.util.concurrent.ExecutorService sagaExecutor;
+
+    public PaymentService(PaymentRepository paymentRepository, com.payflow.common.outbox.OutboxWriter outboxWriter) {
+        this(paymentRepository, outboxWriter, null);
+    }
 
     @Autowired
-    public PaymentService(PaymentRepository paymentRepository, OutboxWriter outboxWriter) {
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            com.payflow.common.outbox.OutboxWriter outboxWriter,
+            @Autowired(required = false) SagaOrchestrator sagaOrchestrator) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter must not be null");
+        this.sagaOrchestrator = sagaOrchestrator;
+        this.sagaExecutor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
     }
 
     /**
-     * Creates a new payment and records a saga.start outbox event atomically.
+     * Creates a new payment, records a saga.start outbox event atomically, and kicks off
+     * asynchronous distributed saga orchestration upon transaction commit.
      * If an identical idempotency key is presented, returns the existing payment idempotently.
      *
      * @param idempotencyKey  Unique client request identifier
@@ -58,6 +70,43 @@ public class PaymentService {
             String currency,
             String description,
             String metadata) {
+        return createPaymentInternal(idempotencyKey, sourceAccountId, destAccountId, amount, currency, description, metadata, true);
+    }
+
+    /**
+     * Creates a payment and executes the distributed saga synchronously to completion.
+     * Guarantees terminal status (COMPLETED, FAILED, or COMPENSATED) upon return.
+     *
+     * @return Payment in terminal state
+     */
+    public Payment createAndExecutePayment(
+            String idempotencyKey,
+            UUID sourceAccountId,
+            UUID destAccountId,
+            long amount,
+            String currency,
+            String description,
+            String metadata) {
+        Payment created = createPaymentInternal(idempotencyKey, sourceAccountId, destAccountId, amount, currency, description, metadata, false);
+        if (created.getStatus() != null && created.getStatus().isTerminal()) {
+            return created;
+        }
+        if (sagaOrchestrator != null) {
+            return sagaOrchestrator.executePayment(created);
+        }
+        return created;
+    }
+
+    @Transactional
+    Payment createPaymentInternal(
+            String idempotencyKey,
+            UUID sourceAccountId,
+            UUID destAccountId,
+            long amount,
+            String currency,
+            String description,
+            String metadata,
+            boolean triggerAsync) {
 
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
             throw PayFlowException.validation("idempotencyKey must not be blank");
@@ -128,7 +177,42 @@ public class PaymentService {
 
         log.info("Created payment {} for idempotency key {} of amount {} {}. Published {} outbox event.",
                 savedPayment.getId(), normalizedKey, amount, normalizedCurrency, SAGA_START_EVENT);
+
+        if (triggerAsync) {
+            triggerAsyncSagaExecution(savedPayment);
+        }
+
         return savedPayment;
+    }
+
+    private void triggerAsyncSagaExecution(Payment payment) {
+        if (sagaOrchestrator == null) {
+            return;
+        }
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            dispatchSagaExecution(payment);
+                        }
+                    }
+            );
+        } else {
+            dispatchSagaExecution(payment);
+        }
+    }
+
+    private void dispatchSagaExecution(Payment payment) {
+        sagaExecutor.submit(() -> {
+            try {
+                log.info("Dispatching asynchronous saga execution for payment {}", payment.getId());
+                sagaOrchestrator.executePayment(payment);
+            } catch (Exception ex) {
+                log.error("Unhandled exception during saga execution for payment {}: {}",
+                        payment.getId(), ex.getMessage(), ex);
+            }
+        });
     }
 
     /**

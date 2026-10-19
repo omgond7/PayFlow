@@ -121,6 +121,12 @@ public class PaymentFullFlowE2ETest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private OutboxWriter outboxWriter;
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
     private SagaOrchestrator sagaOrchestrator;
 
     @BeforeEach
@@ -319,5 +325,75 @@ public class PaymentFullFlowE2ETest {
 
         assertTrue(bobBalance.isPresent());
         assertEquals(6000L, bobBalance.get(), "Bob ledger balance after 4000 credit from 2000 must be 6000");
+    }
+
+    @Test
+    @DisplayName("Integrated Payment Service Flow: createAndExecutePayment completes saga synchronously")
+    void testPaymentServiceCreateAndExecutePayment() {
+        PaymentService wiredService = new PaymentService(paymentRepository, outboxWriter, sagaOrchestrator);
+
+        Account alice = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 8000L);
+        Account bob = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 1000L);
+
+        String idempotencyKey = "e2e-sync-flow-" + UUID.randomUUID();
+        long amount = 2500L;
+
+        Payment result = new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                .execute(status -> wiredService.createAndExecutePayment(
+                        idempotencyKey,
+                        alice.getId(),
+                        bob.getId(),
+                        amount,
+                        "INR",
+                        "Sync flow test",
+                        null
+                ));
+
+        assertNotNull(result);
+        assertEquals(PaymentStatus.COMPLETED, result.getStatus());
+
+        AccountWithBalance aliceBal = accountService.getAccount(alice.getId());
+        AccountWithBalance bobBal = accountService.getAccount(bob.getId());
+        assertEquals(5500L, aliceBal.account().getBalance());
+        assertEquals(3500L, bobBal.account().getBalance());
+    }
+
+    @Test
+    @DisplayName("Integrated Payment Service Flow: createPayment triggers async saga execution to COMPLETED")
+    void testPaymentServiceAsyncPaymentFlow() {
+        PaymentService wiredService = new PaymentService(paymentRepository, outboxWriter, sagaOrchestrator);
+
+        Account alice = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 5000L);
+        Account bob = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 500L);
+
+        String idempotencyKey = "e2e-async-flow-" + UUID.randomUUID();
+        long amount = 1500L;
+
+        Payment initial = new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                .execute(status -> wiredService.createPayment(
+                        idempotencyKey,
+                        alice.getId(),
+                        bob.getId(),
+                        amount,
+                        "INR",
+                        "Async flow test",
+                        null
+                ));
+
+        assertNotNull(initial);
+        assertEquals(PaymentStatus.CREATED, initial.getStatus());
+
+        // Wait for async saga execution to complete
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(5))
+                .untilAsserted(() -> {
+                    Payment updated = paymentRepository.findById(initial.getId()).orElseThrow();
+                    assertEquals(PaymentStatus.COMPLETED, updated.getStatus());
+                });
+
+        AccountWithBalance aliceBal = accountService.getAccount(alice.getId());
+        AccountWithBalance bobBal = accountService.getAccount(bob.getId());
+        assertEquals(3500L, aliceBal.account().getBalance());
+        assertEquals(2000L, bobBal.account().getBalance());
     }
 }
