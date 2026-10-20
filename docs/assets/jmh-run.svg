@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 372" width="980" height="372">
+<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#172033"/></linearGradient></defs>
+<rect width="980" height="372" rx="12" fill="#0b1120" stroke="#1e293b"/>
+<path d="M0 12a12 12 0 0 1 12-12h956a12 12 0 0 1 12 12v24H0z" fill="url(#t)"/>
+<circle cx="22" cy="18" r="6" fill="#ff5f57"/><circle cx="42" cy="18" r="6" fill="#febc2e"/><circle cx="62" cy="18" r="6" fill="#28c840"/>
+<text x="490.0" y="23" text-anchor="middle" fill="#94a3b8" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13">payflow-payment — OpenJDK JMH 1.37 · JDK 21 · Apple M4</text>
+<g font-family="SF Mono,JetBrains Mono,Menlo,Consolas,monospace" font-size="13.5" xml:space="preserve">
+<text x="22" y="60"><tspan fill="#4ade80">➜</tspan><tspan fill="#e2e8f0"> </tspan><tspan fill="#22d3ee">payflow-payment</tspan><tspan fill="#e2e8f0"> java -cp ... org.openjdk.jmh.Main PaymentBenchmark -f 1 -wi 2 -i 3 -bm thrpt,avgt -tu us</tspan></text>
+<text x="22" y="81"><tspan fill="#64748b"># JMH version: 1.37</tspan></text>
+<text x="22" y="102"><tspan fill="#64748b"># VM version: JDK 21.0.8, OpenJDK 64-Bit Server VM</tspan></text>
+<text x="22" y="123"><tspan fill="#64748b"># Warmup: 2 iterations, 1 s each · Measurement: 3 iterations, 1 s each · Threads: 1</tspan></text>
+<text x="22" y="144"></text>
+<text x="22" y="165"><tspan fill="#e2e8f0">Benchmark                                              Mode  Cnt   Score   Error   Units</tspan></text>
+<text x="22" y="186"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkDoubleEntryGeneration</tspan><tspan fill="#e2e8f0">       thrpt    3  </tspan><tspan fill="#4ade80">18.826</tspan><tspan fill="#e2e8f0"> ± 0.848  ops/us</tspan></text>
+<text x="22" y="207"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkIdempotencyAndEntityDigest</tspan><tspan fill="#e2e8f0">  thrpt    3   </tspan><tspan fill="#4ade80">5.624</tspan><tspan fill="#e2e8f0"> ± 0.240  ops/us</tspan></text>
+<text x="22" y="228"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkSimulatedSagaPipeline</tspan><tspan fill="#e2e8f0">       thrpt    3  </tspan><tspan fill="#4ade80">12.589</tspan><tspan fill="#e2e8f0"> ± 0.626  ops/us</tspan></text>
+<text x="22" y="249"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkStateMachineTransitions</tspan><tspan fill="#e2e8f0">     thrpt    3   </tspan><tspan fill="#fb923c">0.011</tspan><tspan fill="#e2e8f0"> ± 0.004  ops/us</tspan></text>
+<text x="22" y="270"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkDoubleEntryGeneration</tspan><tspan fill="#e2e8f0">        avgt    3   </tspan><tspan fill="#4ade80">0.054</tspan><tspan fill="#e2e8f0"> ± 0.001   us/op</tspan></text>
+<text x="22" y="291"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkIdempotencyAndEntityDigest</tspan><tspan fill="#e2e8f0">   avgt    3   </tspan><tspan fill="#4ade80">0.176</tspan><tspan fill="#e2e8f0"> ± 0.015   us/op</tspan></text>
+<text x="22" y="312"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkSimulatedSagaPipeline</tspan><tspan fill="#e2e8f0">        avgt    3   </tspan><tspan fill="#4ade80">0.079</tspan><tspan fill="#e2e8f0"> ± 0.002   us/op</tspan></text>
+<text x="22" y="333"><tspan fill="#e2e8f0">PaymentBenchmark.</tspan><tspan fill="#60a5fa">benchmarkStateMachineTransitions</tspan><tspan fill="#e2e8f0">      avgt    3  </tspan><tspan fill="#fb923c">88.430</tspan><tspan fill="#e2e8f0"> ± 6.099   us/op</tspan></text>
+</g></svg>

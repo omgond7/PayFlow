@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" font-family="'SF Mono','JetBrains Mono','Fira Code',Menlo,Consolas,monospace">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.55" stop-color="#101a36"/>
+      <stop offset="1" stop-color="#0a2a2f"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="0.5" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="wire" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#38bdf8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1e293b" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="400" rx="20" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="20" fill="url(#grid)" opacity="0.55"/>
+
+  <!-- service mesh on the right -->
+  <g transform="translate(830,60)">
+    <g stroke="#334155" stroke-width="1.5" fill="none">
+      <path d="M60 140 L200 50"/><path d="M60 140 L200 140"/><path d="M60 140 L200 230"/>
+      <path d="M200 50 L340 140"/><path d="M200 140 L340 140"/><path d="M200 230 L340 140"/>
+      <path d="M200 50 L200 140"/><path d="M200 140 L200 230"/>
+    </g>
+    <path d="M60 140 L200 140 L340 140" stroke="url(#wire)" stroke-width="3" fill="none">
+      <animate attributeName="stroke-dasharray" values="0,600;600,0" dur="2.4s" repeatCount="indefinite"/>
+    </path>
+    <g font-size="11" text-anchor="middle" font-weight="600">
+      <circle cx="60" cy="140" r="30" fill="#0f172a" stroke="#38bdf8" stroke-width="2" filter="url(#glow)"/>
+      <text x="60" y="144" fill="#7dd3fc">GATEWAY</text>
+      <circle cx="200" cy="50" r="30" fill="#0f172a" stroke="#a78bfa" stroke-width="2"/>
+      <text x="200" y="54" fill="#c4b5fd">ACCOUNT</text>
+      <circle cx="200" cy="140" r="30" fill="#0f172a" stroke="#f472b6" stroke-width="2" filter="url(#glow)"/>
+      <text x="200" y="144" fill="#f9a8d4">PAYMENT</text>
+      <circle cx="200" cy="230" r="30" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+      <text x="200" y="234" fill="#fcd34d">LEDGER</text>
+      <circle cx="340" cy="140" r="30" fill="#0f172a" stroke="#34d399" stroke-width="2" filter="url(#glow)"/>
+      <text x="340" y="144" fill="#6ee7b7">KAFKA</text>
+    </g>
+    <g font-size="10" fill="#64748b" text-anchor="middle">
+      <text x="130" y="88">gRPC</text><text x="130" y="200">gRPC</text><text x="270" y="132">outbox</text>
+    </g>
+  </g>
+
+  <!-- title -->
+  <g transform="translate(70,0)">
+    <text x="0" y="92" font-size="15" fill="#38bdf8" letter-spacing="4">DISTRIBUTED · PAYMENTS · ENGINE</text>
+    <text x="-4" y="178" font-size="88" font-weight="800" fill="url(#title)" font-family="'Inter','SF Pro Display','Segoe UI',Helvetica,Arial,sans-serif" letter-spacing="-2">PayFlow</text>
+    <text x="0" y="222" font-size="20" fill="#cbd5e1" font-family="'Inter','Segoe UI',Helvetica,Arial,sans-serif">Saga-orchestrated money movement on an immutable</text>
+    <text x="0" y="250" font-size="20" fill="#cbd5e1" font-family="'Inter','Segoe UI',Helvetica,Arial,sans-serif">double-entry ledger. No lost events, no phantom debits.</text>
+
+    <g font-size="13" font-weight="600" transform="translate(0,290)">
+      <rect width="96" height="30" rx="15" fill="#1e293b" stroke="#f97316"/><text x="48" y="20" fill="#fdba74" text-anchor="middle">Java 21</text>
+      <rect x="106" width="128" height="30" rx="15" fill="#1e293b" stroke="#22c55e"/><text x="170" y="20" fill="#86efac" text-anchor="middle">Spring Boot 3</text>
+      <rect x="244" width="70" height="30" rx="15" fill="#1e293b" stroke="#38bdf8"/><text x="279" y="20" fill="#7dd3fc" text-anchor="middle">gRPC</text>
+      <rect x="324" width="78" height="30" rx="15" fill="#1e293b" stroke="#e2e8f0"/><text x="363" y="20" fill="#f1f5f9" text-anchor="middle">Kafka</text>
+      <rect x="412" width="112" height="30" rx="15" fill="#1e293b" stroke="#60a5fa"/><text x="468" y="20" fill="#93c5fd" text-anchor="middle">PostgreSQL</text>
+      <rect x="534" width="76" height="30" rx="15" fill="#1e293b" stroke="#f87171"/><text x="572" y="20" fill="#fca5a5" text-anchor="middle">Redis</text>
+    </g>
+    <text x="0" y="362" font-size="13" fill="#64748b">Σ debits + Σ credits = 0   ·   SELECT … FOR UPDATE SKIP LOCKED   ·   at-least-once, idempotent everywhere</text>
+  </g>
+</svg>

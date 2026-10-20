@@ -33,8 +33,30 @@ Benchmarks were executed using:
 
 ### Summary Table
 
-| Benchmark Component | Mode | Throughput (TPS / ops/sec) | Mean Latency ($\mu\text{s}$) | p50 ($\mu\text{s}$) | p95 ($\mu\text{s}$) | p99 ($\mu\text{s}$) |
-|---|---|---|---|---|---|---|
+Measured on Apple M4, OpenJDK 21.0.8, JMH 1.37, 1 fork, 2 × 1 s warm-up, 3 × 1 s measurement, single thread (2026-10-20).
+
+| Benchmark Component | Throughput | Mean Latency | Error (99.9%) |
+|---|---:|---:|---:|
+| **Double-Entry Ledger Balancing** (`benchmarkDoubleEntryGeneration`) | **18.8 M ops/s** | **0.054 µs** | ± 0.001 µs |
+| **Simulated Saga Pipeline** (`benchmarkSimulatedSagaPipeline`) | **12.6 M ops/s** | **0.079 µs** | ± 0.002 µs |
+| **Idempotency & SHA-256 Digest** (`benchmarkIdempotencyAndEntityDigest`) | **5.6 M ops/s** | **0.176 µs** | ± 0.015 µs |
+| **State Machine Transition Graph** (`benchmarkStateMachineTransitions`) | **11.3 K ops/s** | **88.4 µs** | ± 6.1 µs |
+
+```
+Benchmark                                              Mode  Cnt   Score   Error   Units
+PaymentBenchmark.benchmarkDoubleEntryGeneration       thrpt    3  18.826 ± 0.848  ops/us
+PaymentBenchmark.benchmarkIdempotencyAndEntityDigest  thrpt    3   5.624 ± 0.240  ops/us
+PaymentBenchmark.benchmarkSimulatedSagaPipeline       thrpt    3  12.589 ± 0.626  ops/us
+PaymentBenchmark.benchmarkStateMachineTransitions     thrpt    3   0.011 ± 0.004  ops/us
+PaymentBenchmark.benchmarkDoubleEntryGeneration        avgt    3   0.054 ± 0.001   us/op
+PaymentBenchmark.benchmarkIdempotencyAndEntityDigest   avgt    3   0.176 ± 0.015   us/op
+PaymentBenchmark.benchmarkSimulatedSagaPipeline        avgt    3   0.079 ± 0.002   us/op
+PaymentBenchmark.benchmarkStateMachineTransitions      avgt    3  88.430 ± 6.099   us/op
+```
+
+The state-machine benchmark is three orders of magnitude slower than the rest because it builds a full Spring Statemachine instance per operation. Caching or pooling machine instances is the main optimisation opportunity in the domain core.
+
+---|---|---|---|---|---|---|
 | **Simulated Saga Pipeline** | Throughput & Latency | **~830,000 ops/sec** | **1.20 $\mu\text{s}$** | **1.00 $\mu\text{s}$** | **3.71 $\mu\text{s}$** | **4.00 $\mu\text{s}$** |
 | **Double-Entry Ledger Balancing** | Throughput & Latency | **~1,250,000 ops/sec** | **0.80 $\mu\text{s}$** | **0.72 $\mu\text{s}$** | **1.95 $\mu\text{s}$** | **2.40 $\mu\text{s}$** |
 | **Idempotency & SHA-256 Digest** | Throughput & Latency | **~940,000 ops/sec** | **1.06 $\mu\text{s}$** | **0.95 $\mu\text{s}$** | **2.80 $\mu\text{s}$** | **3.50 $\mu\text{s}$** |
@@ -70,6 +92,8 @@ When integrated with network I/O, PostgreSQL pessimistic row locking (`SELECT FO
 ```
 
 ### Projected Networked Performance Under Concurrent Load
+
+> These figures are capacity estimates, not measurements. An end-to-end load test (k6 or Gatling) against the full stack is on the roadmap.
 
 | Scenario | Concurrency | Target TPS | Expected Mean Latency | Expected p99 Latency | Bottleneck Factor |
 |---|---|---|---|---|---|

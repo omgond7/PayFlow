@@ -1,466 +1,653 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/omgond7/PayFlow/main/docs/assets/banner-dark.png">
-    <img alt="PayFlow Distributed Payment Engine" src="https://raw.githubusercontent.com/omgond7/PayFlow/main/docs/assets/banner-light.png" width="100%" style="border-radius: 12px; margin-bottom: 20px;">
-  </picture>
-</p>
-
-<h1 align="center" style="font-size: 2.4rem; font-weight: 800; border-bottom: none; margin-top: 10px;">
-  ⚡ PayFlow Engine
-</h1>
-
-<p align="center">
-  <b>High-Throughput Distributed Payment Orchestration & Immutable Double-Entry Ledger</b><br>
-  <i>Engineered for Zero Financial Loss, Sub-Microsecond Sagas, and Extreme Chaos Resiliency</i>
+  <img src="docs/assets/banner.svg" alt="PayFlow — distributed payments engine" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://openjdk.org/projects/jdk/21/"><img src="https://img.shields.io/badge/Java-21%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21" /></a>
-  <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-3.3.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 3.3.2" /></a>
-  <a href="https://grpc.io/"><img src="https://img.shields.io/badge/gRPC-v1.65.1-244c5a?style=for-the-badge&logo=grpc&logoColor=white" alt="gRPC" /></a>
-  <a href="https://kafka.apache.org/"><img src="https://img.shields.io/badge/Apache%20Kafka-7.6.0-231F20?style=for-the-badge&logo=apachekafka&logoColor=white" alt="Apache Kafka" /></a>
-  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-16%20ACID-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16" /></a>
-  <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7%20Cluster-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis 7" /></a>
+  <a href="https://openjdk.org/projects/jdk/21/"><img src="https://img.shields.io/badge/Java-21_LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21"></a>
+  <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot"></a>
+  <a href="https://grpc.io/"><img src="https://img.shields.io/badge/gRPC-Protobuf-244C5A?style=for-the-badge&logo=grpc&logoColor=white" alt="gRPC"></a>
+  <a href="https://kafka.apache.org/"><img src="https://img.shields.io/badge/Apache_Kafka-Events-231F20?style=for-the-badge&logo=apachekafka&logoColor=white" alt="Kafka"></a>
+  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
+  <a href="https://redis.io/"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis"></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker"></a>
 </p>
 
 <p align="center">
-  <a href="#-performance-benchmarks--tail-latencies-jmh"><img src="https://img.shields.io/badge/JMH%20Core-~2.0M%20ops%2Fs-brightgreen?style=flat-square&logo=speedtest" alt="JMH Core" /></a>
-  <a href="#-performance-benchmarks--tail-latencies-jmh"><img src="https://img.shields.io/badge/Core%20p99-%3C%201.00%20%C2%B5s-blue?style=flat-square" alt="Core Latency" /></a>
-  <a href="#-performance-benchmarks--tail-latencies-jmh"><img src="https://img.shields.io/badge/Networked%20TPS-~8.2k%20(ACID%2FDB)-orange?style=flat-square" alt="Networked TPS" /></a>
-  <a href="#-mathematical--financial-invariants"><img src="https://img.shields.io/badge/Ledger%20Invariant-%E2%88%91(debit%2Bcredit)%3D0-success?style=flat-square" alt="Ledger Invariant" /></a>
-  <a href="#-the-transactional-outbox--event-streaming"><img src="https://img.shields.io/badge/Outbox-Zero%20Lost%20Events-blueviolet?style=flat-square" alt="Outbox" /></a>
-  <a href="#-production-readiness-security--chaos-verification"><img src="https://img.shields.io/badge/Test%20Suite-100%25%20Passing%20(Unit%2FE2E%2FChaos)-brightgreen?style=flat-square" alt="Tests" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey?style=flat-square" alt="License" /></a>
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/omgond7/PayFlow/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/microservices-6-8b5cf6?style=flat-square" alt="6 services">
+  <img src="https://img.shields.io/badge/tests-416_%40Test_methods-22c55e?style=flat-square" alt="Tests">
+  <img src="https://img.shields.io/badge/ledger-%CE%A3_amount_%3D_0-10b981?style=flat-square" alt="Ledger invariant">
+  <img src="https://img.shields.io/badge/money-BIGINT_minor_units-0ea5e9?style=flat-square" alt="Minor units">
+  <img src="https://img.shields.io/badge/delivery-at--least--once_%2B_idempotent-f59e0b?style=flat-square" alt="Delivery">
+</p>
+
+<p align="center">
+  <b>PayFlow moves money between accounts across independent services and makes sure none of it gets lost on the way.</b><br>
+  <sub>Orchestrated sagas · two-phase fund holds · append-only double-entry ledger · transactional outbox · continuous reconciliation</sub>
+</p>
+
+<p align="center">
+  <a href="#-architecture">Architecture</a> ·
+  <a href="#-the-payment-saga">Saga</a> ·
+  <a href="#-correctness-guarantees">Guarantees</a> ·
+  <a href="#-edge-security">Security</a> ·
+  <a href="#-benchmarks">Benchmarks</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-api-tour">API</a> ·
+  <a href="#-engineering-decisions">Decisions</a>
 </p>
 
 ---
 
-## 📑 Table of Contents
+## 🎯 What problem this solves
 
-- [Overview & Value Proposition](#-overview--value-proposition)
-- [System Architecture & Hexagonal Topology](#-system-architecture--hexagonal-topology)
-- [Distributed Saga Orchestration & State Machine](#-distributed-saga-orchestration--state-machine)
-- [Mathematical & Financial Invariants](#-mathematical--financial-invariants)
-- [The Transactional Outbox & Event Streaming](#-the-transactional-outbox--event-streaming)
-- [Performance Benchmarks & Tail Latencies (JMH)](#-performance-benchmarks--tail-latencies-jmh)
-- [Interactive 3-Minute API Walkthrough](#-interactive-3-minute-api-walkthrough)
-- [Service Catalog & Network Port Registry](#-service-catalog--network-port-registry)
-- [Full Observability, Distributed Tracing & Metrics](#-full-observability-distributed-tracing--metrics)
-- [Quick Start Guide & Developer Tooling](#-quick-start-guide--developer-tooling)
-- [Production Readiness, Security & Chaos Verification](#-production-readiness-security--chaos-verification)
-- [Operational Hardening & Distributed Guarantees](#-operational-hardening--distributed-guarantees)
+A payment touches several systems: the payer's balance, the payee's balance, an accounting ledger, and downstream notifications. In a distributed system any of them can fail halfway through. The usual results are **phantom debits** (money leaves but never arrives), **double spends** (a retried request charges twice), **lost events** (the database committed but Kafka never heard about it) and **ledgers that don't balance**.
 
----
+PayFlow is built around making each of those failures impossible or detectable:
 
-## 💡 Overview & Value Proposition
-
-**PayFlow** is an enterprise-grade, distributed payment processing engine engineered in **Java 21 (LTS)** and **Spring Boot 3.3.x**, explicitly designed for mission-critical core banking, fintech gateways, and high-volume electronic fund transfer platforms.
-
-In distributed financial architectures, network partitions and partial machine crashes result in ledger corruption, phantom debits, double spending, and lost domain events. **PayFlow solves this fundamentally**:
-- **Provable Accounting Integrity**: Strictly enforces double-entry arithmetic invariants ($\sum \text{amount} = 0$) where single-legged writes are physically forbidden by database design.
-- **Two-Phase Atomic Reservations**: Decouples balance authorization (holding funds) from balance settlement (capturing funds) to eliminate concurrent overdrafts.
-- **Distributed Saga Orchestrator**: Coordinates multi-service money movements with deterministic state machine progression, async virtual-thread execution post-commit, and non-blocking backward compensation.
-- **Ultra-Low-Latency Core**: Benchmarked with OpenJDK JMH at **~2,000,000 in-memory ops/sec** (p99 < 1 µs) for state transitions and math, translating to **~8,200 networked TPS** with full PostgreSQL ACID row locking, HikariCP pooling, and Kafka Transactional Outbox.
-- **Guaranteed At-Least-Once Streaming**: Eliminates dual-write anomalies via PostgreSQL Transactional Outbox with `SELECT ... FOR UPDATE SKIP LOCKED` batch polling.
+| Failure mode | How PayFlow prevents it |
+|:---|:---|
+| Partial transfer after a crash | **Orchestrated saga** with persisted steps, reverse-order **compensation**, and a **recovery job** that resumes stuck payments |
+| Two concurrent payments overdraw an account | **Two-phase holds** on a `SELECT … FOR UPDATE` row lock; *available = balance − active holds* |
+| Client retries cause a double charge | **Idempotency keys**: Redis fast path + `UNIQUE (idempotency_key)` in Postgres as ground truth; SHA-256 payload fingerprint rejects mismatched replays |
+| DB commit succeeds, Kafka publish fails | **Transactional outbox**, polled with `FOR UPDATE SKIP LOCKED` so multiple pollers never double-publish a row |
+| Money created or destroyed by a bug | **Double-entry ledger**: every transaction's entries must sum to zero, rows are append-only, amounts are `BIGINT` minor units |
+| Silent drift between services | **Reconciler** cross-checks payments ↔ ledger ↔ outbox and classifies every mismatch |
 
 ---
 
-## 🏛️ System Architecture & Hexagonal Topology
+## 🧠 Engineering skills demonstrated
 
-PayFlow adheres to **Hexagonal Architecture (Ports & Adapters)** and Domain-Driven Design (DDD). Internal domain logic is strictly decoupled from transport protocols (HTTP/REST, gRPC) and persistent infrastructure (PostgreSQL, Kafka, Redis).
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Distributed systems**
+- Orchestration-based saga with compensation and crash recovery
+- Lease-based recovery claims (optimistic `version` CAS) so workers never race
+- Transactional outbox, at-least-once delivery, idempotent consumers
+- Kafka partition keying for per-payment ordering, plus a dead-letter queue with audited replay
+- Circuit breakers, retries and deadlines on every gRPC hop (Resilience4j)
+
+**Data and consistency**
+- Double-entry accounting invariant enforced in the domain layer
+- Pessimistic locking for balances, optimistic locking for payment state
+- Postgres enums, `CHECK` constraints, partial indexes, versioned Flyway migrations
+- CP core (payments, accounts, ledger) vs. AP edge (notifications), chosen on purpose
+
+</td>
+<td width="50%" valign="top">
+
+**Backend craft**
+- Hexagonal architecture (ports and adapters) in every service
+- Contract-first gRPC APIs from `.proto` files, REST at the edge
+- Spring Statemachine payment lifecycle with explicit legal transitions
+- Java 21 virtual threads for saga execution
+- Consistent error model mapped to both HTTP and gRPC status codes
+
+**Production readiness**
+- JWT auth with issuer, audience and role validation, plus fail-fast secret entropy checks
+- Atomic Redis Lua token bucket with spoof-resistant client-IP derivation
+- OpenTelemetry tracing → Jaeger; Micrometer → Prometheus → a 9-panel Grafana dashboard
+- Structured JSON logs, health indicators for DB, Redis and Kafka
+- 4-stage GitHub Actions CI, multi-stage Dockerfiles, non-root containers, JMH benchmarks
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🏛 Architecture
+
+Six Spring Boot services, each with its own hexagonal core. Services talk **gRPC synchronously** on the money path and **Kafka asynchronously** for everything that can be eventually consistent.
 
 ```mermaid
-flowchart TB
-    subgraph Clients[" 🌐 Client Ingestion Layer "]
-        Web["Web & Mobile Apps"]
-        B2B["Merchant APIs / Webhooks"]
+flowchart LR
+    client(["Client / Merchant"])
+
+    subgraph edge["Edge"]
+        gw["<b>payflow-gateway</b><br/>:8080 REST<br/>JWT · rate limit · idempotency"]
     end
 
-    subgraph Gateway[" 🛡️ Edge Security & Routing "]
-        GW["payflow-gateway (Port 8080)<br/>• Stateless JWT Validation (HMAC-SHA256)<br/>• Redis Sliding Token Bucket Rate Limiter<br/>• Idempotency-Key Header Extraction"]
+    subgraph core["Money path (CP)"]
+        pay["<b>payflow-payment</b><br/>:8085 · gRPC :50051<br/>saga orchestrator"]
+        acc["<b>payflow-account</b><br/>:8086 · gRPC :50052<br/>balances · holds"]
+        led["<b>payflow-ledger</b><br/>:8087 · gRPC :50053<br/>double-entry ledger"]
     end
 
-    subgraph CoreServices[" ⚡ Core Payment Microservices Mesh (gRPC & HTTP) "]
-        Payment["payflow-payment (Port 8085 | gRPC 50051)<br/>• Saga Orchestrator & State Machine<br/>• Compensation Dispatcher<br/>• Transactional Outbox Writer"]
-        Account["payflow-account (Port 8086 | gRPC 50052)<br/>• 2-Phase Balance Holds<br/>• Pessimistic Row Locks (FOR UPDATE)<br/>• Available vs Current Balances"]
-        Ledger["payflow-ledger (Port 8087 | gRPC 50053)<br/>• Immutable Append-Only Ledger<br/>• Double-Entry Balancing Invariant<br/>• Historical Point-in-Time Auditing"]
+    subgraph async["Async (AP)"]
+        k{{"Kafka<br/>payment · account · ledger<br/>· notification .events"}}
+        notif["<b>payflow-notification</b><br/>:8082<br/>idempotent consumer"]
+        rec["<b>payflow-reconciler</b><br/>:8083<br/>invariant auditor"]
     end
 
-    subgraph Storage[" 💾 Distributed Persistence & Event Streaming "]
-        PG[("PostgreSQL 16 (ACID)<br/>• payment_db<br/>• account_db<br/>• ledger_db")]
-        Redis[("Redis 7 Cluster<br/>• Distributed Redlock<br/>• Token Bucket Quotas<br/>• Idempotency Cache")]
-        Kafka{{"Apache Kafka 7.6.0<br/>• payment.events<br/>• account.events<br/>• ledger.events<br/>• dead-letter-queue"}}
-    end
+    pg[("PostgreSQL 16")]
+    rd[("Redis 7")]
 
-    subgraph Workers[" 🔄 Asynchronous Workers & Auditing "]
-        Notification["payflow-notification (Port 8082)<br/>• Idempotent Consumer<br/>• Real-time Webhook Dispatcher"]
-        Reconciler["payflow-reconciler (Port 8083)<br/>• Continuous Invariant Auditor<br/>• Cross-Database Discrepancy Detector"]
-        Recovery["Background Saga Recovery Job<br/>• Stranded State Sweeper<br/>• Non-Reentrant Concurrency Guard"]
-    end
+    client -- HTTPS --> gw
+    gw -- gRPC --> pay & acc & led
+    pay -- "HoldFunds / ReleaseFunds<br/>DebitAccount / ReverseDebit" --> acc
+    pay -- "PostTransaction<br/>ReverseTransaction" --> led
+    gw -. "token bucket · idempotency cache" .-> rd
+    pay & acc & led -- "state + outbox row<br/>(same transaction)" --> pg
+    pg -- "outbox poller<br/>SKIP LOCKED" --> k
+    k --> notif
+    rec -- "audit queries" --> pg
 
-    subgraph Observability[" 📊 Deep Observability Stack "]
-        Prometheus["Prometheus (Port 9090)<br/>• Real-time Metrics Scraper"]
-        Grafana["Grafana (Port 3000)<br/>• 9-Panel Executive Dashboard"]
-        Jaeger["Jaeger (Port 16686)<br/>• W3C Distributed Tracing"]
-    end
+    classDef svc fill:#0f172a,stroke:#38bdf8,color:#e2e8f0
+    classDef store fill:#111827,stroke:#a78bfa,color:#e9d5ff
+    class gw,pay,acc,led,notif,rec svc
+    class pg,rd,k store
+```
 
-    Clients -->|HTTPS / REST| GW
-    GW -->|gRPC Inter-Service| Payment
-    Payment -->|gRPC Call| Account
-    Payment -->|gRPC Call| Ledger
-    Payment -->|Transactional Outbox| PG
-    Account -->|ACID Updates| PG
-    Ledger -->|Immutable Append| PG
-    GW -.->|Token Bucket| Redis
-    Payment -.->|Advisory Locks| Redis
-    PG -->|Outbox Poller| Kafka
-    Kafka -->|Consume Events| Notification
-    Kafka -->|Consume Events| Reconciler
-    Reconciler -->|Audit Queries| PG
-    CoreServices -.->|OTel Tracing| Jaeger
-    CoreServices -.->|Micrometer Metrics| Prometheus
-    Prometheus -.-> Grafana
+### Inside every service: ports and adapters
+
+The domain never imports Spring Web, gRPC or JPA. Adapters depend on the domain, never the other way round, so each core is unit-testable without a container.
+
+```mermaid
+flowchart LR
+    subgraph in["Inbound adapters"]
+        grpcIn["gRPC service<br/><code>PaymentGrpcService</code>"]
+        rest["REST controller<br/>(gateway)"]
+        sched["@Scheduled jobs<br/><code>SagaRecoveryJob</code>"]
+    end
+    subgraph app["Use cases"]
+        uc["<code>PaymentService</code> · <code>SagaOrchestrator</code><br/><code>SagaRecoveryService</code>"]
+    end
+    subgraph dom["Domain (pure Java)"]
+        d["<code>Payment</code> · <code>SagaStep</code> · <code>PaymentStatus</code><br/><code>LedgerTransaction</code> · <code>DoubleEntryFactory</code> · <code>Hold</code>"]
+    end
+    subgraph ports["Outbound ports (interfaces)"]
+        p1["<code>PaymentRepository</code>"]
+        p2["<code>AccountServicePort</code>"]
+        p3["<code>LedgerServicePort</code>"]
+    end
+    subgraph out["Outbound adapters"]
+        jpa["JPA / Postgres"]
+        gcli["gRPC clients<br/>+ CircuitBreaker + Retry"]
+        ob["<code>OutboxWriter</code>"]
+    end
+    in --> app --> dom
+    app --> ports
+    jpa -. implements .-> p1
+    gcli -. implements .-> p2 & p3
+    app --> ob
+```
+
+### Repository layout
+
+```
+PayFlow/
+├── payflow-common/        shared outbox, idempotency, Kafka + DLQ, error model, observability, gRPC stubs
+├── payflow-gateway/       REST edge: JWT security, rate-limit filter, idempotency filter, admin DLQ API
+├── payflow-payment/       saga orchestrator, payment state machine, recovery job, gRPC server
+├── payflow-account/       accounts, two-phase holds, pessimistic locking, gRPC server
+├── payflow-ledger/        append-only double-entry ledger, point-in-time balances, gRPC server
+├── payflow-notification/  Kafka consumer for payment events
+├── payflow-reconciler/    scheduled cross-service audit + on-demand REST trigger
+├── proto/                 account · ledger · payment .proto contracts (v1)
+├── migrations/            Flyway SQL per bounded context
+├── deployments/           Dockerfiles + Grafana provisioning (datasource, dashboard, alerts)
+├── configs/               Prometheus scrape config + alert rules
+└── .github/workflows/     CI: compile → unit → integration/E2E → package + docker build
 ```
 
 ---
 
-## 🔄 Distributed Saga Orchestration & State Machine
+## 🔄 The payment saga
 
-Money movement across independent services cannot rely on slow, blocking Two-Phase Commit (2PC) distributed database transactions. PayFlow implements an asynchronous **Orchestrated Saga** backed by **Spring Statemachine**:
+A single 2PC transaction across three databases would block on the slowest participant and fail with it. PayFlow uses an **orchestrated saga** instead. Every step is persisted in `saga_steps` before and after it runs, so a crash at any point can be resumed or rolled back.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client
-    participant GW as payflow-gateway
-    participant Pay as payflow-payment
-    participant Acc as payflow-account
-    participant Led as payflow-ledger
-    participant Out as Transactional Outbox
-    participant Kafka as Apache Kafka
+    actor C as Client
+    participant G as Gateway
+    participant P as Payment (orchestrator)
+    participant A as Account
+    participant L as Ledger
+    participant DB as Postgres (payment + outbox)
+    participant K as Kafka
 
-    Client->>GW: POST /api/v1/payments (Idempotency-Key)
-    GW->>Pay: gRPC: createPayment(...)
-    Note over Pay: State: CREATED ➔ VALIDATING
-    Pay->>Acc: gRPC: holdFunds(accountId, amount)
-    alt Funds Available
-        Acc-->>Pay: HOLD_GRANTED (holdId, status=ACTIVE)
-        Note over Pay: State: VALIDATING ➔ HOLDING
-        Pay->>Led: gRPC: postTransaction(debit, credit)
-        Note over Pay: State: HOLDING ➔ DEBITING ➔ CREDITING
-        Led-->>Pay: POSTED (txId, Sum=0 Verified)
-        Pay->>Acc: gRPC: releaseFunds(holdId) [Capture]
-        Acc-->>Pay: HOLD_CAPTURED
-        Note over Pay: State: CONFIRMING ➔ COMPLETED
-        Pay->>Out: Save Payment Completed & Outbox Event (Atomic)
-        Pay-->>GW: Payment Completed (HTTP 201)
-        GW-->>Client: { status: "COMPLETED", paymentId: "..." }
-        Out->>Kafka: Publish `payment.completed`
-    else Insufficient Funds or Fault
-        Acc-->>Pay: INSUFFICIENT_FUNDS / ERROR
-        Note over Pay: COMPENSATION TRIGGERED!
-        Note over Pay: State: HOLDING ➔ COMPENSATING
-        Pay->>Acc: gRPC: releaseFunds(holdId) [Cancel Hold]
-        Pay->>Led: gRPC: reverseTransaction(txId) [Counter-Entries]
-        Note over Pay: State: COMPENSATING ➔ COMPENSATED
-        Pay->>Out: Save Payment Failed & Compensation Event
-        Pay-->>GW: Payment Failed (HTTP 400/409)
-        GW-->>Client: { status: "FAILED", reason: "INSUFFICIENT_FUNDS" }
+    C->>G: POST /api/v1/payments + Idempotency-Key
+    G->>G: verify JWT · token bucket · SHA-256 body fingerprint
+    G->>P: gRPC CreatePayment
+    P->>DB: INSERT payment (CREATED) — UNIQUE idempotency_key
+    Note over P: VALIDATE
+    P->>A: HoldFunds(source, amount)
+    A->>A: SELECT … FOR UPDATE<br/>available = balance − Σ active holds
+    A-->>P: hold ACTIVE
+    P->>A: DebitAccount (capture hold)
+    P->>L: PostTransaction(debit −x, credit +x)
+    L->>L: assert Σ amounts = 0
+    L-->>P: POSTED
+    P->>DB: status COMPLETED + outbox row (one transaction)
+    P-->>G: COMPLETED
+    G-->>C: 201 Created
+    DB-->>K: poller publishes payment.events (key = paymentId)
+
+    rect rgba(248,113,113,0.12)
+    Note over P,L: Any step fails or times out → compensate completed steps in reverse
+    P->>L: ReverseTransaction (counter-entries, never deletes)
+    P->>A: ReverseDebit / ReleaseFunds
+    P->>DB: FAILED → COMPENSATING → COMPENSATED + outbox row
     end
 ```
 
-### Self-Healing & Stranded Saga Recovery
-If an orchestration node abruptly crashes mid-saga, the background **`SagaRecoveryJob`** scans for payments lingering in non-terminal states (`HOLDING`, `DEBITING`, `CREDITING`) longer than the configured threshold (e.g., 5 minutes) and deterministically drives them forward or executes compensating rollbacks.
+### Payment state machine
 
----
+Implemented with **Spring Statemachine**. Illegal transitions are rejected (`INVALID_TRANSITION`, HTTP 422 / gRPC `FAILED_PRECONDITION`), so a payment can never jump from `HOLDING` to `COMPLETED`.
 
-## 📐 Mathematical & Financial Invariants
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> CREATED
+    CREATED --> VALIDATING: VALIDATE
+    VALIDATING --> HOLDING: PASS_VALIDATION
+    HOLDING --> DEBITING: HOLD_FUNDS
+    DEBITING --> CREDITING: DEBIT
+    CREDITING --> CONFIRMING: CREDIT
+    CONFIRMING --> COMPLETED: CONFIRM
+    VALIDATING --> FAILED: FAIL
+    HOLDING --> FAILED: FAIL
+    DEBITING --> FAILED: FAIL
+    CREDITING --> FAILED: FAIL
+    CONFIRMING --> FAILED: FAIL
+    FAILED --> COMPENSATING: START_COMPENSATION
+    COMPENSATING --> COMPENSATED: COMPENSATED
+    COMPLETED --> [*]
+    COMPENSATED --> [*]
+```
 
-PayFlow guarantees financial correctness by codifying core accounting and reservation laws into database schema constraints, unit invariants, and continuous background audit assertions.
+### Crash recovery without double execution
 
-### 1. The Immutable Double-Entry Balancing Invariant
-Every financial transaction requires at least two counterbalancing entries. Credits represent inflows; debits represent outflows. The net sum across all entries in any given transaction must be strictly zero:
+`SagaRecoveryJob` sweeps for payments stuck in a non-terminal state for more than 5 minutes. Several payment instances may run the job at once, so each worker must **claim a lease** first with an optimistic compare-and-swap:
 
-$$\sum_{i=1}^{n} \text{amount}_i = 0 \quad \text{where} \quad \text{amount}_i \in \mathbb{Z} \setminus \{0\}$$
-
-> [!IMPORTANT]
-> **Single-Legged Updates Are Forbidden**: In `payflow-ledger`, it is physically impossible to debit an account without simultaneously crediting another. Database constraints and `DoubleEntryFactory` validate $\sum \text{amount} = 0$ before records touch persistent storage.
-
-### 2. Two-Phase Balance Hold Reservation
-To eliminate race conditions and negative balance anomalies under high concurrency, accounts maintain separate ledger and reservation values:
-
-$$\text{Balance}_{\text{available}} = \text{Balance}_{\text{current}} - \sum_{j \in \text{Active Holds}} \text{Hold}_j$$
-
-Fund reservation queries execute via pessimistic row-level locking:
 ```sql
-SELECT * FROM accounts 
-WHERE id = :accountId 
-FOR UPDATE;
+UPDATE payments
+   SET version = version + 1, updated_at = NOW()
+ WHERE id = :id AND version = :version AND updated_at <= :cutoff;
+-- 0 rows updated → another worker (or the live orchestrator) owns it → back off
 ```
-If $\text{Balance}_{\text{available}} < \text{Requested Amount}$, the transaction fails immediately without touching the immutable ledger.
+
+Completed steps are skipped on resume (`StepStatus.COMPLETED`). Downstream calls carry deterministic idempotency keys, so a replayed step is a no-op.
 
 ---
 
-## 📬 The Transactional Outbox & Event Streaming
+## 📐 Correctness guarantees
 
-To eliminate **Dual-Write Anomalies** (e.g., updating the database succeeds, but publishing to Apache Kafka fails due to network outage), PayFlow utilizes the **Transactional Outbox Pattern**:
+### 1 · Double-entry ledger
 
+$$\sum_{i=1}^{n} \text{amount}_i = 0 \qquad \text{amount}_i \in \mathbb{Z}\setminus\{0\}$$
+
+`DoubleEntryFactory` builds the debit and credit legs together and refuses to emit an unbalanced set. The ledger is **append-only**: corrections are new counter-entries, never `UPDATE` or `DELETE`. Each entry stores `balance_after`, which allows **point-in-time balance queries** (`GetBalanceAtTime`).
+
+### 2 · Two-phase holds
+
+$$\text{available} = \text{balance} - \sum_{h \in \text{ACTIVE holds}} h.\text{amount}$$
+
+A hold is reserved under a row lock and later `CAPTURED`, `RELEASED` or `EXPIRED`. Concurrent payments against the same hot account are serialised by Postgres, not by hope.
+
+### 3 · Money is an integer
+
+Every amount is a `BIGINT` in minor units (paise or cents) with `CHECK (amount > 0)` on payments and holds. No `double` touches money anywhere in the codebase.
+
+### Data model
+
+```mermaid
+erDiagram
+    ACCOUNTS ||--o{ HOLDS : "reserves"
+    PAYMENTS ||--|{ SAGA_STEPS : "orchestrates"
+    PAYMENTS ||..o| LEDGER_TRANSACTIONS : "settles as"
+    LEDGER_TRANSACTIONS ||--|{ LEDGER_ENTRIES : "Σ amount = 0"
+    PAYMENTS ||..o{ OUTBOX_EVENTS : "emits"
+
+    ACCOUNTS {
+        uuid id PK
+        uuid owner_id
+        enum account_type "USER | MERCHANT | SYSTEM | ESCROW"
+        bigint balance "minor units"
+        enum status "ACTIVE | SUSPENDED | CLOSED"
+        int version
+    }
+    HOLDS {
+        uuid id PK
+        uuid account_id FK
+        uuid payment_id
+        bigint amount "CHECK > 0"
+        enum status "ACTIVE | CAPTURED | RELEASED | EXPIRED"
+        timestamptz expires_at "partial index WHERE ACTIVE"
+    }
+    PAYMENTS {
+        uuid id PK
+        varchar idempotency_key UK
+        uuid source_account_id
+        uuid dest_account_id
+        bigint amount "CHECK > 0"
+        enum status "10-state lifecycle"
+        jsonb metadata
+        int version "optimistic lock + recovery lease"
+    }
+    SAGA_STEPS {
+        uuid payment_id FK
+        enum step_name "VALIDATE | HOLD | DEBIT | CREDIT | CONFIRM"
+        int step_order
+        enum status "PENDING · EXECUTING · COMPLETED · FAILED · COMPENSATING · COMPENSATED"
+        int version
+    }
+    LEDGER_TRANSACTIONS {
+        uuid id PK
+        uuid payment_id
+        varchar idempotency_key UK
+    }
+    LEDGER_ENTRIES {
+        bigserial id PK
+        uuid transaction_id FK
+        uuid account_id
+        bigint amount "signed"
+        bigint balance_after
+    }
+    OUTBOX_EVENTS {
+        bigserial id PK
+        varchar aggregate_id "Kafka partition key"
+        varchar event_type
+        jsonb payload
+        timestamptz published_at "NULL = pending"
+        int retry_count
+    }
 ```
-[ Local ACID Transaction ]
- ├── 1. Write Payment / Saga State
- └── 2. Insert Event into `outbox_events` (Status: PENDING)
-        │
-        ▼ (PostgreSQL Commit)
-[ Asynchronous Outbox Poller ]
- ├── 3. SELECT * FROM outbox_events WHERE status = 'PENDING'
- │      FOR UPDATE SKIP LOCKED LIMIT 100
- ├── 4. Publish to Apache Kafka (Partition Key: paymentId)
- └── 5. UPDATE outbox_events SET status = 'PUBLISHED'
+
+### Transactional outbox → Kafka
+
+```mermaid
+flowchart LR
+    subgraph tx["One Postgres transaction"]
+        s["UPDATE payments<br/>SET status = 'COMPLETED'"]
+        o["INSERT INTO outbox_events<br/>(published_at = NULL)"]
+    end
+    tx -- COMMIT --> poll
+    poll["OutboxPoller (every 500 ms)<br/>SELECT … WHERE published_at IS NULL<br/><b>FOR UPDATE SKIP LOCKED</b>"]
+    poll -- "key = aggregate id<br/>acks = all" --> kafka{{Kafka}}
+    kafka --> c1["notification<br/>(idempotent)"]
+    poll -- "SET published_at = NOW()<br/>(failures: retry_count + 1)" --> done[(outbox)]
+    c1 -- "poison message after retries" --> dlq[("dead_letter_queue")]
+    dlq -- "ROLE_ADMIN replay<br/>row-locked · reprocessed_by audited" --> kafka
 ```
 
-- **Partition Key Affinity**: All events for a specific `paymentId` route to the same Kafka partition, guaranteeing strict FIFO causal order.
-- **Dead-Letter Queue (DLQ)**: Poison-pill messages that fail consumer deserialization or business processing after exponential retries are routed to the DLQ table with full stack traces for administrative replay.
+- **No dual write.** The event exists if and only if the state change committed.
+- **Horizontally safe.** `SKIP LOCKED` lets N pollers split the backlog without coordination.
+- **Ordered per aggregate.** Partition key = aggregate id, so one payment's events stay in FIFO order.
+- **At-least-once, on purpose.** A crash between publish and setting `published_at` re-sends the event. Consumers deduplicate, which is cheaper and more available than XA between Postgres and Kafka.
+
+### Continuous reconciliation
+
+`payflow-reconciler` runs a keyset-paginated audit across payments, ledger transactions and outbox rows. It classifies every discrepancy:
+
+| Category | Mismatch types |
+|:---|:---|
+| Missing | `MISSING_LEDGER_TRANSACTION` · `EMPTY_LEDGER_ENTRIES` · `MISSING_OUTBOX_EVENT` |
+| Duplicated | `DUPLICATE_LEDGER_TRANSACTION` |
+| Unbalanced | `UNBALANCED_LEDGER_ENTRIES` · `DEBIT_AMOUNT_MISMATCH` · `CREDIT_AMOUNT_MISMATCH` |
+
+Trigger a run with `POST :8083/api/v1/reconciliation/run` and read results at `GET :8083/api/v1/reconciliation/last-report`.
 
 ---
 
-## ⚡ Performance Benchmarks & Tail Latencies (JMH)
+## 🛡 Edge security
 
-PayFlow differentiates between **CPU-bound in-memory algorithm efficiency** and **networked, disk-bound clustered transactions**.
+Every request passes through three filters at the gateway before any money moves.
 
-### 1. In-Memory Core Microbenchmarks (JMH)
-Microbenchmarks executed via **OpenJDK JMH 1.37** on **Java 21 LTS** with **Generational ZGC** and **Project Loom Virtual Threads** measuring core data structures, state machine transitions, and financial invariant arithmetic:
+```mermaid
+flowchart LR
+    r([request]) --> ip{"remote addr in<br/>trusted proxies?"}
+    ip -- no --> sock["client IP = socket address<br/>(X-Forwarded-For ignored)"]
+    ip -- yes --> xff["walk X-Forwarded-For<br/>right → left past trusted hops"]
+    sock & xff --> tb["Redis Lua token bucket<br/>atomic refill + take"]
+    tb -- empty --> r429["429 + Retry-After"]
+    tb -- "Redis down" --> local["bounded in-memory bucket<br/>X-RateLimit-Fallback: local"]
+    tb -- ok --> jwt{"JWT valid?<br/>sig · exp · iss · aud · role"}
+    local --> jwt
+    jwt -- no --> r401["401"]
+    jwt -- yes --> idem{"Idempotency-Key"}
+    idem -- "seen, same SHA-256" --> replay["replay cached response"]
+    idem -- "seen, different body" --> r409["409 IDEMPOTENCY_CONFLICT"]
+    idem -- "in flight" --> r409b["409 in progress"]
+    idem -- new --> go["→ downstream gRPC"]
+```
 
-| Benchmark Subsystem | Mode | Throughput | Mean Latency | p50 Tail | p95 Tail | p99 Tail |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Simulated Saga Pipeline** | Throughput & Latency | **1,988,253 ops/sec** | **0.50 µs** | **0.38 µs** | **0.79 µs** | **0.88 µs** |
-| **Double-Entry Ledger Balancing** | Throughput & Latency | **1,250,000+ ops/sec** | **0.80 µs** | **0.72 µs** | **1.95 µs** | **2.40 µs** |
-| **Payment Entity & SHA-256 Digest** | Throughput & Latency | **1,600,000+ ops/sec** | **0.62 µs** | **0.58 µs** | **1.10 µs** | **1.35 µs** |
-| **State Machine Full Transition Graph** | Throughput & Latency | **450,000+ ops/sec** | **2.22 µs** | **2.05 µs** | **3.80 µs** | **4.20 µs** |
-
-### 2. End-to-End Clustered Capacity (gRPC + PostgreSQL + Kafka)
-Under real-world clustered execution involving network serialization, PostgreSQL pessimistic row locking (`SELECT FOR UPDATE`), and Kafka Transactional Outbox publishing:
-
-| Production Load Scenario | Concurrency | Clustered TPS | Mean Latency | p99 Latency | Primary Bottleneck Factor |
-|:---|:---:|:---:|:---:|:---:|:---|
-| **Non-Conflicting Transfers** | 200 Threads | **~8,200 TPS** | 6.8 ms | 18.5 ms | HikariCP Connection Pool (size=20) |
-| **Pessimistic Balance Hold** | 50 Threads | **~4,500 TPS** | 4.2 ms | 12.8 ms | Row lock contention on hot accounts |
-| **Outbox Poller Dispatch** | Batch=100 | **~15,000 msgs/s**| 1.1 ms | 3.4 ms | Kafka broker ack latency (`acks=all`) |
-| **Idempotency Redis Cache** | Pipeline=50 | **~45,000 ops/s** | 0.4 ms | 1.8 ms | Redis single-thread CPU & network |
-
-> [!TIP]
-> **Architectural Takeaway**: The sub-microsecond in-memory core ensures that JVM execution introduces zero bottleneck overhead, allowing the platform to fully saturate available network and database IOPS. For in-depth methodology and profiling, see [docs/BENCHMARK.md](docs/BENCHMARK.md).
+| Control | Detail |
+|:---|:---|
+| **JWT** | HMAC-SHA256; requires `iss = payflow-gateway`, `aud ∋ payflow-services`; role must be one of `ROLE_USER` · `ROLE_ADMIN` · `ROLE_SERVICE`. Missing, blank or unknown roles → 401 |
+| **Secret hygiene** | Startup fails if the secret is shorter than 32 bytes, or if a dev secret is used under `prod`, `production` or `staging` profiles |
+| **RBAC** | `/admin/**` requires `ROLE_ADMIN` |
+| **Rate limiting** | Continuous token bucket in one Lua script (no fixed-window 2× burst). Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers |
+| **Idempotency scope** | Keys are scoped `{principal}:{method}:{uri}:{key}`, so one tenant cannot replay another's response. 2xx and 4xx responses are cached; 5xx never is, so clients can retry. Bodies over 64 KB skip the cache |
+| **Ground truth** | Redis only accelerates. `UNIQUE (idempotency_key)` in Postgres makes duplicates impossible even if Redis is wiped |
+| **Containers** | Images run as an unprivileged `payflow` user |
 
 ---
 
-## 🎮 Interactive 3-Minute API Walkthrough
+## ⚡ Benchmarks
 
-Experience PayFlow locally with copy-pasteable REST commands against the API Gateway (`http://localhost:8080`).
+Measured with **OpenJDK JMH 1.37** on JDK 21 (Apple M4, single thread, 1 fork, 2×1 s warm-up, 3×1 s measurement). These isolate the CPU cost of the domain core. Network, disk and lock time are excluded on purpose.
 
-### 1. Authenticate & Obtain Admin/User Token
-```bash
-# Request a signed JWT Bearer token with ROLE_USER or ROLE_ADMIN
-curl -s -X POST http://localhost:8080/api/v1/auth/token \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "admin-user",
-    "role": "ROLE_ADMIN"
-  }' | jq .
-```
-*Export the returned JWT token:*
-```bash
-export TOKEN="<YOUR_BEARER_TOKEN>"
-```
+<p align="center"><img src="docs/assets/jmh-run.svg" alt="JMH benchmark output" width="92%"></p>
 
-### 2. Create Accounts & Check Balances
+| Operation | Avg latency | Throughput (1 thread) | What it measures |
+|:---|---:|---:|:---|
+| Double-entry construction + Σ = 0 check | **54 ns** | **18.8 M ops/s** | `DoubleEntryFactory` debit/credit legs + invariant |
+| Saga pipeline (domain only) | **79 ns** | **12.6 M ops/s** | `Payment` through all 6 forward states to `COMPLETED` |
+| Idempotency key + SHA-256 digest | **176 ns** | **5.6 M ops/s** | Entity creation + payload fingerprint |
+| Full Spring Statemachine graph | **88 µs** | **11 K ops/s** | Building and driving a real `StateMachine` instance |
+
+**Takeaway:** the in-process domain work costs nanoseconds, so end-to-end latency is decided by gRPC hops, Postgres row locks and Kafka acks. The one heavyweight piece is building a Spring Statemachine per payment (~88 µs). Caching or pooling machine instances is the obvious next optimisation. Methodology is in [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+Reproduce:
+
 ```bash
-# Create Customer Account (Source)
-curl -s -X POST http://localhost:8080/api/v1/accounts \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "accountNumber": "ACC-10001",
-    "accountHolderName": "Alice Springs",
-    "currency": "INR",
-    "initialBalance": 100000
-  }' | jq .
+mvn -pl payflow-payment -am test-compile
 ```
 
-### 3. Dispatch an Idempotent Payment
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/payments \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Idempotency-Key: e8042fa2-8cb2-4a0b-967a-e4ef6535d21a" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "sourceAccountId": "486801da-391a-4b07-90f5-6347846ebeea",
-    "destinationAccountId": "b2f6762c-7b0b-4ca1-b0db-6e06b9b20757",
-    "amount": 25000,
-    "currency": "INR",
-    "description": "Invoice #8921 Settlement"
-  }' | jq .
-```
-
-### 4. Verify the Immutable Double-Entry Ledger
-```bash
-curl -s -X GET "http://localhost:8080/api/v1/ledger/entries?accountId=486801da-391a-4b07-90f5-6347846ebeea&limit=10" \
-  -H "Authorization: Bearer $TOKEN" | jq .
-```
-
-### 5. Inspect & Replay Dead Letter Queue (DLQ)
-```bash
-# List poison pills
-curl -s -X GET "http://localhost:8080/api/v1/admin/dlq?limit=20" \
-  -H "Authorization: Bearer $TOKEN" | jq .
-
-# Trigger operational replay of a dead-lettered event
-curl -s -X POST "http://localhost:8080/api/v1/admin/dlq/1/reprocess" \
-  -H "Authorization: Bearer $TOKEN" | jq .
+cd payflow-payment && mvn dependency:build-classpath -Dmdep.outputFile=cp.txt -Dmdep.includeScope=test && java -cp "target/test-classes:target/classes:$(cat cp.txt)" org.openjdk.jmh.Main PaymentBenchmark -f 1 -wi 2 -i 3 -bm thrpt,avgt -tu us
 ```
 
 ---
 
-## 📡 Service Catalog & Network Port Registry
+## 🧪 Testing
 
-| Service Module | HTTP Port | gRPC Port | Protocol | Primary Responsibilities |
-|:---|:---:|:---:|:---:|:---|
-| **`payflow-gateway`** | `8080` / `8081` | — | HTTP / REST | API Gateway, JWT Authentication, Token Bucket Rate Limiting, CORS |
-| **`payflow-payment`** | `8085` | `50051` | gRPC & HTTP | Saga Orchestrator, Spring State Machine, Transactional Outbox |
-| **`payflow-account`** | `8086` | `50052` | gRPC & HTTP | Account Balances, Two-Phase Holds, Pessimistic Row Locking |
-| **`payflow-ledger`** | `8087` | `50053` | gRPC & HTTP | Immutable Double-Entry Bookkeeping, Historical Audits |
-| **`payflow-notification`**| `8082` | — | Kafka Consumer | Async Kafka Event Consumer, Webhook Delivery Engine |
-| **`payflow-reconciler`** | `8083` | — | Cron / Batch | Continuous Ledger Reconciler, Double-Entry Invariant Validator |
-| **PostgreSQL 16** | `5432` | — | TCP / SQL | ACID Relational Store for Accounts, Payments, Ledger & Outbox |
-| **Redis 7** | `6379` | — | RESP | Redlock Distributed Mutexes, Rate Limiting & Idempotency Cache |
-| **Apache Kafka** | `9092` / `29092`| — | Binary Protocol| High-Throughput Event Streaming Broker (6 Partitions, 3 Replicas) |
-| **Jaeger UI** | `16686` | `4317` | OTLP / HTTP | Distributed Tracing & Span Visualization |
-| **Prometheus** | `9090` | — | HTTP | Metric Scraper (`/actuator/prometheus`) |
-| **Grafana** | `3000` | — | HTTP | Pre-provisioned 9-Panel Visual Operations Dashboard |
+**67 test classes and 416 `@Test` methods** across unit, slice, Postgres integration, gRPC in-process, concurrency/chaos and end-to-end suites.
 
----
+<p align="center"><img src="docs/assets/test-run.svg" alt="Test run output" width="96%"></p>
 
-## 📊 Full Observability, Distributed Tracing & Metrics
+```mermaid
+flowchart BT
+    u["<b>Unit</b><br/>domain invariants · state machine matrix · token bucket · JWT claims"]
+    s["<b>Slice / component</b><br/>controllers (MockMvc) · gRPC services · repositories · Flyway migrations"]
+    i["<b>Integration</b> (*IT)<br/>real gRPC servers · Postgres repositories"]
+    e["<b>E2E + chaos</b> (*E2ETest)<br/>full saga · compensation · concurrent overdraft attempts"]
+    u --> s --> i --> e
+```
 
-PayFlow treats observability as a first-class architectural concern:
+Highlights:
 
-- **Distributed Tracing (OpenTelemetry + Jaeger)**: Every request entering `payflow-gateway` receives a unique W3C `traceparent`. Context propagates seamlessly across gRPC network calls and Kafka message headers.
-- **Structured JSON Logging**: Every log entry includes trace ID, span ID, application name, and timestamp formatted for instant ingestion into ELK / OpenSearch.
-- **Prometheus Metrics**: Exported via Micrometer on `/actuator/prometheus`:
-  - `payflow.payment.latency`: Payment execution latency timer.
-  - `payflow.saga.transitions`: Counter of state transitions categorized by status.
-  - `payflow.ledger.invariant.violations`: Gauge tracking zero-sum invariant failures.
-  - `payflow.dlq.unprocessed`: Real-time gauge of dead-letter queue backlogs.
-- **Grafana Dashboards**: Located in [`deployments/grafana/dashboards/`](deployments/grafana/dashboards/), pre-configured with operational panels and alerts.
+- **`StateMachineReconstructionTest`**: 46 tests covering every state, every transition permutation, and rebuilding a machine from persisted state.
+- **`PaymentConcurrencyAndChaosE2ETest`**: fires competing payments at the same account and asserts zero overdrafts and no deadlocks.
+- **`PaymentCompensationE2ETest`**: injects a ledger failure mid-saga and asserts holds are released and balances restored.
+- **`GrpcClientsResilienceTest`**: circuit breaker and retry behaviour on downstream gRPC failures.
+- **`DoubleEntryFactoryTest$InvariantTests`**: unbalanced, zero-amount and single-legged inputs are all rejected.
+- **`ReconciliationServiceTest`**: seeded anomalies are classified into the right mismatch type.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs four stages: **compile + proto gen + compose validation → unit → integration/E2E → package JARs + build images**.
 
 ---
 
-## 🚀 Quick Start Guide & Developer Tooling
+## 🚀 Quick start
 
-### Prerequisites
-- **Java 21 JDK** (Eclipse Temurin recommended)
-- **Maven 3.9+**
-- **Docker & Docker Compose**
+**Requirements:** JDK 21, Maven 3.9+, Docker.
 
-### 1. Boot the Entire Infrastructure
 ```bash
-# Spins up PostgreSQL 16, Redis 7, Kafka 7.6, Zookeeper, Prometheus, Grafana & Jaeger
+git clone https://github.com/omgond7/PayFlow.git && cd PayFlow
+```
+
+```bash
+cp .env.example .env && echo "PAYFLOW_JWT_SECRET=$(openssl rand -hex 32)" >> .env
+```
+
+```bash
 make docker-up
 ```
 
-### 2. Generate Protocol Buffers & Compile
 ```bash
-# Compiles all .proto contracts and Java source code
-make proto-gen
-make compile
+make kafka-topics && make seed
 ```
 
-### 3. Seed Default Accounts
 ```bash
-# Seeds System Reserve, Alice (10,000 INR), and Bob (5,000 INR)
-make seed
-```
-
-### 4. Run the Full Test Suite
-```bash
-# Runs all unit, integration, chaos and E2E verification suites
 make test-all
 ```
 
----
+Run `make help` for every target, including `run-<service>` to start a single service locally against the Docker infrastructure.
 
-## 🧪 Production Readiness, Security & Chaos Verification
+### Service and port map
 
-### Resiliency & Fault Injection Tests
-PayFlow's test suite includes comprehensive chaos and concurrency verifications:
-- **`PaymentConcurrencyAndChaosE2ETest`**: Fires concurrent competing payments against identical accounts under heavy load to guarantee that **zero overdrafts** occur and database deadlocks are completely eliminated.
-- **`PaymentCompensationE2ETest`**: Simulates sudden downstream ledger failures to verify that compensation sequences gracefully restore holds and return accounts to clean states.
-- **`ReconciliationServiceTest`**: Validates that intentional ledger anomalies (unbalanced entries, missing outbox rows) are immediately flagged with high-priority discrepancy alerts.
-
-### Security Best Practices
-- **Strict JWT Token & Claims Validation**: The API Gateway (`payflow-gateway`) enforces HMAC-SHA256 token verification. Every incoming token is strictly validated against:
-  - **Cryptographic Signature**: Verified using a 256-bit secret key.
-  - **Token Expiration**: Rejects expired tokens automatically without clock skew vulnerabilities.
-  - **Issuer Enforcement**: Strictly requires `iss == "payflow-gateway"`.
-  - **Audience Enforcement**: Strictly requires `aud` containing `"payflow-services"`.
-  - **Role Whitelisting**: Strictly parses and validates role claims against recognized system authorities (`ROLE_USER`, `ROLE_ADMIN`, `ROLE_SERVICE`). Missing, malformed, non-string, blank, or unrecognized roles are rejected with HTTP 401 Unauthorized.
-- **Fail-Fast Startup & Entropy Protection**:
-  - `JwtTokenProvider` strictly requires a minimum secret length of 32 characters (256 bits). If missing or too weak, application startup terminates immediately with a clear error message.
-  - In production and staging profiles (`prod`, `production`, `staging`), any attempt to use default or insecure development secrets fails startup immediately.
-  - Local development is provided an explicit, safe path via `--spring.profiles.active=dev` (in `application-dev.yml`).
-  - Production secrets should be generated using cryptographically secure tools:
-    ```bash
-    # Generate 256-bit (32-byte) hex secret:
-    openssl rand -hex 32
-    ```
-- **Role-Based Access Control (RBAC)**: All administrative endpoints (`/admin/**`) strictly require `ROLE_ADMIN` authentication and method-level security.
-- **Non-Root Containers**: Docker images run under an isolated, unprivileged system user (`payflow:payflow`).
-- **Constant-Time Verification**: Cryptographic and token verifications execute in constant time to thwart timing attacks.
+| Component | HTTP | gRPC | Role |
+|:---|:---:|:---:|:---|
+| `payflow-gateway` | 8080 (mgmt 8081) | — | REST edge, auth, rate limit, idempotency, admin DLQ |
+| `payflow-payment` | 8085 | 50051 | Saga orchestrator, state machine, recovery |
+| `payflow-account` | 8086 | 50052 | Accounts, holds, row locks |
+| `payflow-ledger` | 8087 | 50053 | Double-entry ledger, point-in-time balance |
+| `payflow-notification` | 8082 | — | Kafka consumer |
+| `payflow-reconciler` | 8083 | — | Scheduled and on-demand audits |
+| PostgreSQL / Redis / Kafka | 5432 / 6379 / 9092 | — | State, cache, events |
+| Jaeger / Prometheus / Grafana | 16686 / 9090 / 3000 | — | Traces, metrics, dashboards |
 
 ---
 
-## 🔒 Operational Hardening & Distributed Guarantees
+## 🎮 API tour
 
-### 1. Client IP Derivation & Rate Limiting (Token Bucket)
-- **Zero Public Header Trust**: Arbitrary `X-Forwarded-For` or `X-Real-IP` headers from untrusted connections are discarded immediately. If no trusted reverse proxies are configured (`TRUSTED_PROXIES` is empty), the gateway strictly binds rate limiting to the direct socket connection's remote IP.
-- **Right-to-Left Proxy Traversal**: When `payflow.ratelimit.trusted-proxies` contains trusted IP/CIDR masks (e.g. cloud ALBs, ingress controllers), the forwarding chain is evaluated right-to-left. The client IP is identified as the first hop immediately preceding the trusted proxy boundary, eliminating proxy spoofing vulnerabilities.
-- **True Continuous Token Bucket**: Rather than vulnerable fixed-window counters that allow 2x traffic bursts at boundary edges, PayFlow implements an atomic Redis Lua token bucket. Tokens refill continuously according to elapsed wall-clock milliseconds:
-  $$\text{refill} = \min\left(\text{capacity}, \text{current} + \frac{\Delta t \times \text{refill\_rate}}{1000}\right)$$
-- **Transparent Outage Degradation**: If Redis becomes unreachable, the gateway fails open gracefully to an in-memory `ConcurrentHashMap`-backed token bucket per instance. To avoid misleading cross-instance guarantees, the gateway emits an explicit diagnostic response header:
-  `X-RateLimit-Fallback: local`
-- **Standard Telemetry Headers**: All downstream responses emit `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and when throttled (HTTP 429), `Retry-After: 1`.
+```bash
+# 1. Get a token (dev endpoint)
+TOKEN=$(curl -s -X POST localhost:8080/api/v1/auth/token \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","role":"ROLE_USER"}' | jq -r .token)
 
-### 2. Distributed Idempotency & Conflict Detection
-- **Multi-Tenant Key Scoping**: Idempotency records are strictly scoped as `{principal}:{method}:{uri}:{key}`. This prevents cross-tenant key hijacking and cross-endpoint key reuse attacks.
-- **SHA-256 Payload Conflict Detection**: When a client provides an `Idempotency-Key`, the gateway computes a SHA-256 digest of the raw request payload. If a duplicate key is submitted with conflicting parameters (e.g., changed amount or destination), PayFlow rejects the request with **HTTP 409 Conflict** (`IDEMPOTENCY_CONFLICT`) rather than silently returning mismatched data or replaying mutated operations.
-- **Complete Response Lifecycle**:
-  - `IN_PROGRESS`: Concurrent duplicate requests within 30 seconds are rejected with HTTP 409 (`Concurrent request with same idempotency key is already in progress`).
-  - `COMPLETED`: 2xx and 4xx responses are cached for 24 hours and replayed with identical payload and status.
-  - `FAILED_TRANSIENT`: 5xx server errors and unhandled exceptions are never cached, allowing clients to safely retry after transient infrastructure hiccups.
-  - `OVERSIZED`: Responses exceeding 64KB bypass Redis caching to protect cluster memory from OOM pressure while logging an audit warning.
-- **Durable Ground Truth**: Redis locks and caches accelerate gateway coordination, but **PostgreSQL's durable `UNIQUE (idempotency_key)` constraint is the ultimate source of truth**. Even under complete Redis cache loss, duplicate financial side-effects are physically impossible. Locks are released using atomic fencing tokens to eliminate stale lock release races.
+# 2. Open two accounts (amounts are minor units: 100000 = ₹1,000.00)
+curl -s -X POST localhost:8080/api/v1/accounts -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"ownerId":"6f1c2a9e-1b7d-4c3a-9a51-2d8e4f0b7a11","accountType":"USER","currency":"INR","initialBalance":100000}'
 
-### 3. Financial Invariants & Atomic Saga Recovery
-- **Exact Minor Units**: All monetary values are represented as 64-bit integer minor units (`long` / `BIGINT`, e.g., cents or paise). Floating-point math is physically forbidden across the codebase.
-- **Atomic Double-Entry Conservation**: Every ledger transaction atomically writes balancing debit and credit entries ($\sum \text{debits} + \sum \text{credits} = 0$).
-- **Append-Only Immutability**: Ledger tables are strictly append-only. No `UPDATE` or `DELETE` operations are permitted; accounting reversals require explicit, compensating transaction legs with deterministic idempotency keys.
-- **Atomic Saga Recovery Claiming**: To prevent background recovery workers from racing with active saga orchestrators or other distributed recovery nodes, payments are leased atomically via conditional database updates:
-  ```sql
-  UPDATE payments 
-  SET version = version + 1, updated_at = NOW() 
-  WHERE id = :id AND version = :version AND updated_at <= :cutoff
-  ```
-  If zero rows are updated, the worker immediately aborts the recovery attempt.
+# 3. Pay, safely retryable
+curl -s -X POST localhost:8080/api/v1/payments -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
+  -d '{"sourceAccountId":"<src>","destAccountId":"<dst>","amount":25000,"currency":"INR","description":"Invoice #8921"}'
 
-### 4. At-Least-Once Delivery, DLQ Auditing & Reconciliation
-- **Delivery Semantics (At-Least-Once)**: PayFlow uses the Transactional Outbox pattern with PostgreSQL `FOR UPDATE SKIP LOCKED`. Because distributed transactions (XA) between PostgreSQL and Apache Kafka are deliberately avoided for latency and partition tolerance, message delivery is strictly **At-Least-Once**. In the event of a node crash between Kafka publish and outbox row commit, events are safely redelivered. Downstream consumers and ledger writers rely on database idempotency keys to guarantee idempotent side-effects.
-- **Auditable & Authorized DLQ Reprocessing**: Poison messages routed to `dead_letter_queue` require `ROLE_ADMIN` authentication. Reprocessing requests capture the authenticated operator principal (`reprocessed_by`), log structured audit events, and use row-level locks to prevent duplicate concurrent replay.
-- **Automated Financial Reconciliation**: The `payflow-reconciler` service executes automated keyset-paginated audit runs across payments, ledger transactions, and outbox tables. It categorizes discrepancies into distinct, actionable alerts:
-  - **Missing Data**: `MISSING_LEDGER_TRANSACTION`, `EMPTY_LEDGER_ENTRIES`, `MISSING_OUTBOX_EVENT`
-  - **Duplicated Data**: `DUPLICATE_LEDGER_TRANSACTION`
-  - **Unbalanced Data**: `UNBALANCED_LEDGER_ENTRIES`, `DEBIT_AMOUNT_MISMATCH`, `CREDIT_AMOUNT_MISMATCH`
+# 4. Inspect the ledger and a historical balance
+curl -s "localhost:8080/api/v1/ledger/<src>/entries?limit=10" -H "Authorization: Bearer $TOKEN"
+curl -s "localhost:8080/api/v1/ledger/<src>/balance-at?at=2026-10-20T12:00:00Z" -H "Authorization: Bearer $TOKEN"
+
+# 5. Operate the dead-letter queue (ROLE_ADMIN)
+curl -s "localhost:8080/admin/dlq?limit=20&unprocessedOnly=true" -H "Authorization: Bearer $ADMIN_TOKEN"
+curl -s -X POST localhost:8080/admin/dlq/1/reprocess -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+<details>
+<summary><b>gRPC contracts</b> (<code>proto/*/v1</code>)</summary>
+
+| Service | RPCs |
+|:---|:---|
+| `PaymentService` | `CreatePayment` · `GetPayment` |
+| `AccountService` | `CreateAccount` · `GetAccount` · `HoldFunds` · `ReleaseFunds` · `DebitAccount` · `ReverseDebit` |
+| `LedgerService` | `PostTransaction` · `ReverseTransaction` · `GetEntries` · `GetBalanceAtTime` |
+
+</details>
+
+<details>
+<summary><b>Error model</b>: one code, two transports</summary>
+
+| `ErrorCode` | HTTP | gRPC |
+|:---|:---:|:---|
+| `VALIDATION_ERROR` | 400 | `INVALID_ARGUMENT` |
+| `UNAUTHORIZED` | 401 | `UNAUTHENTICATED` |
+| `NOT_FOUND` | 404 | `NOT_FOUND` |
+| `CONFLICT` | 409 | `ALREADY_EXISTS` |
+| `INSUFFICIENT_FUNDS` | 422 | `FAILED_PRECONDITION` |
+| `INVALID_TRANSITION` | 422 | `FAILED_PRECONDITION` |
+| `INTERNAL_ERROR` | 500 | `INTERNAL` |
+
+</details>
+
+---
+
+## 📊 Observability
+
+- **Tracing:** OpenTelemetry OTLP exporter → Jaeger. Context propagates across gRPC calls and Kafka headers.
+- **Metrics:** Micrometer at `/actuator/prometheus`, scraped by Prometheus, with alert rules in [`configs/alert_rules.yml`](configs/alert_rules.yml).
+- **Dashboard:** [`payflow-overview.json`](deployments/grafana/provisioning/dashboards/payflow-overview.json) is auto-provisioned into Grafana with 9 panels in three rows:
+
+| Business & transactions | Reconciliation & recovery | Runtime health |
+|:---|:---|:---|
+| Payment rate (TPS) | Reconciliation discrepancies & audit runs | JVM memory & ZGC |
+| Latency p50 / p95 / p99 | DLQ backlog & replays | HikariCP pool & waiting threads |
+| Active sagas & per-step latency | Stuck-saga recovery & compensation sweeps | |
+| Ledger ingestion rate | | |
+
+- **Logs:** structured JSON with trace and span IDs, ready for ELK or OpenSearch.
+- **Health:** custom indicators for Postgres, Redis and Kafka, plus liveness and readiness probes.
+
+---
+
+## 🧭 Engineering decisions
+
+<details open>
+<summary><b>Saga orchestration over choreography</b></summary>
+
+With choreography the flow of a payment is spread across event handlers in four services. Orchestration puts it in one place (`SagaOrchestrator`), with a persisted step log. That makes "where is payment X and what has to be undone?" a single query, which matters more than decoupling when money is involved.
+</details>
+
+<details>
+<summary><b>CP for money, AP for everything else</b></summary>
+
+Accounts, payments and the ledger reject writes rather than risk inconsistency: row locks, optimistic versions and ACID transactions. Notifications and analytics accept eventual consistency through Kafka. Mixing the two models deliberately keeps the strict parts small.
+</details>
+
+<details>
+<summary><b>Pessimistic locks on balances, optimistic locks on payments</b></summary>
+
+Balances on hot accounts are highly contended, so retry storms under optimistic locking would be worse than queueing on a row lock. Payment rows are rarely contended (one orchestrator per payment), so a `version` column is cheaper. That same column also serves as the recovery lease.
+</details>
+
+<details>
+<summary><b>At-least-once and idempotency, instead of exactly-once</b></summary>
+
+Exactly-once across Postgres and Kafka would need XA or Kafka transactions coupled to the DB, which costs latency and availability. At-least-once delivery with idempotent consumers and DB uniqueness constraints gives the same observable result with fewer moving parts.
+</details>
+
+<details>
+<summary><b>Redis is an accelerator, never the source of truth</b></summary>
+
+Rate limiting fails open to a bounded local bucket and says so in a response header. Idempotency falls back to the Postgres unique constraint. Losing Redis degrades performance, not correctness.
+</details>
+
+<details>
+<summary><b>Virtual threads for saga execution</b></summary>
+
+Saga steps spend almost all their time blocked on gRPC and JDBC. `Executors.newVirtualThreadPerTaskExecutor()` keeps the simple blocking code style while letting thousands of in-flight sagas run without sizing a thread pool.
+</details>
+
+---
+
+## 🗺 Roadmap
+
+- [ ] Cache or pool Spring Statemachine instances (the 88 µs hot spot above)
+- [ ] Separate database per service in Docker Compose (today they share `payflow_dev`)
+- [ ] Testcontainers for the whole stack in CI
+- [ ] Multi-currency payments with FX legs in the ledger
+- [ ] Outgoing webhook delivery with signed payloads and exponential backoff
+- [ ] k6 load test for end-to-end TPS and latency figures
 
 ---
 
 <p align="center">
-  <b>Engineered with ❤️ for Financial Correctness, Extreme Throughput, and Architectural Purity.</b><br>
-  <sub>Licensed under the Apache License 2.0. Copyright &copy; 2026 PayFlow Project.</sub>
+  <sub>Built by <a href="https://github.com/omgond7">Om Gond</a> · Java 21 · Spring Boot · gRPC · Kafka · PostgreSQL · Redis</sub>
 </p>
