@@ -39,6 +39,7 @@ public class JwtTokenProvider {
     private final long tokenValidityMs;
     private final JwtParser jwtParser;
 
+    @Autowired
     public JwtTokenProvider(
             @Value("${payflow.jwt.secret:}") String secret,
             @Value("${payflow.jwt.expiration-ms:3600000}") long tokenValidityMs,
