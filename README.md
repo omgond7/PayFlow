@@ -15,7 +15,7 @@
 <p align="center">
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/omgond7/PayFlow/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/microservices-6-8b5cf6?style=flat-square" alt="6 services">
-  <img src="https://img.shields.io/badge/tests-431_%40Test_methods-22c55e?style=flat-square" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-438_%40Test_methods-22c55e?style=flat-square" alt="Tests">
   <img src="https://img.shields.io/badge/ledger-%CE%A3_amount_%3D_0-10b981?style=flat-square" alt="Ledger invariant">
   <img src="https://img.shields.io/badge/money-BIGINT_minor_units-0ea5e9?style=flat-square" alt="Minor units">
   <img src="https://img.shields.io/badge/delivery-at--least--once_%2B_idempotent-f59e0b?style=flat-square" alt="Delivery">
@@ -284,7 +284,7 @@ UPDATE payments
 -- 0 rows updated → another worker (or the live orchestrator) owns it → back off
 ```
 
-Completed steps are skipped on resume (`StepStatus.COMPLETED`), and each forward call is safe to replay: the debit is a no-op once its hold is `CAPTURED`, the destination credit is recorded per payment in `payment_credits` (so it can apply once and reverse once), and the ledger post is keyed by the payment's idempotency key. `ReverseCredit` refuses to push a balance negative: if the credited funds were already spent it fails loudly, the saga raises a `saga.compensation.failed` event, and the payment is flagged for manual follow-up instead of silently losing money.
+Completed steps are skipped on resume (`StepStatus.COMPLETED`), and every call the saga makes is safe to replay, forward or compensating: the debit is a no-op once its hold is `CAPTURED`, the destination credit is recorded per payment in `payment_credits` (so it can apply once and reverse once), the source refund is recorded by moving the payment's hold from `CAPTURED` to `RELEASED` (so a retried `ReverseDebit` cannot refund twice, and a late retried debit is refused), and the ledger post is keyed by the payment's idempotency key. `ReverseCredit` refuses to push a balance negative: if the credited funds were already spent it fails loudly, the saga raises a `saga.compensation.failed` event, and the payment is flagged for manual follow-up instead of silently losing money.
 
 ---
 
@@ -487,7 +487,7 @@ cd payflow-payment && mvn dependency:build-classpath -Dmdep.outputFile=cp.txt -D
 
 ## 🧪 Testing
 
-**67 test classes and 431 `@Test` methods** across unit, slice, Postgres integration, gRPC in-process, concurrency/chaos and end-to-end suites.
+**67 test classes and 438 `@Test` methods** across unit, slice, Postgres integration, gRPC in-process, concurrency/chaos and end-to-end suites.
 
 <p align="center"><img src="docs/assets/test-run.svg" alt="Test run output" width="96%"></p>
 
@@ -675,7 +675,6 @@ Saga steps spend almost all their time blocked on gRPC and JDBC. `Executors.newV
 
 ## 🗺 Roadmap
 
-- [ ] Make `ReverseDebit` idempotent. It credits the source on every call and never marks the hold as reversed, so a compensation retry after a lost response could refund twice (`ReverseCredit` and `ReleaseFunds` already are idempotent)
 - [ ] Reconcile account balances against ledger sums (the reconciler checks payments ↔ ledger ↔ outbox today, not account balances)
 - [ ] Publish `payment.failed` separately from `payment.compensated` so consumers can tell a rejected payment from a rolled-back one
 - [ ] Cache or pool Spring Statemachine instances (the 88 µs hot spot above)

@@ -173,10 +173,12 @@ Only steps that **completed** are undone, in reverse order. A step that failed n
 |:---|:---|:---|
 | 5 `LEDGER` | `ReverseTransaction` posts counter-entries (the ledger is append-only) | Yes, keyed by the payment's idempotency key |
 | 4 `CREDIT` | `ReverseCredit` takes the credited amount back from the destination | Yes: `payment_credits` holds one row per payment (`APPLIED` → `REVERSED`), and a second reversal is a no-op |
-| 3 `DEBIT` | `ReverseDebit` credits the source back, using the payment's hold record | **No.** It re-credits on every call; see the roadmap |
+| 3 `DEBIT` | `ReverseDebit` refunds the amount of the payment's `CAPTURED` hold, then moves the hold to `RELEASED` | Yes: the released hold is the record of the refund, so a retry is a no-op |
 | 2 `HOLD` | `ReleaseFunds` | Yes: with no active hold it returns without changing anything |
 
-`CreditAccount` is idempotent for the same reason: a retry, or a recovery run after a crash, finds the `payment_credits` row and returns without crediting again. A credit that was already reversed is rejected with `CONFLICT`, so a compensated payment cannot be re-applied. `ReverseCredit` refuses to take a balance below zero: if the credited funds were already spent, the compensation fails, the saga emits a `saga.compensation.failed` event, and the payment is flagged for manual follow-up.
+`ReverseDebit` defines "what was debited" as the payment's `CAPTURED` hold. A `RELEASED` hold means the refund already happened (or the hold was released before any debit), and an `ACTIVE` hold means nothing was debited yet; both are no-ops, because crediting an undebited account would create money. The account row is locked first, so concurrent retries serialise and only one performs the refund. To keep a late retry of the *forward* debit from taking the refunded money again, `DebitAccount` refuses a payment whose hold is already `RELEASED`.
+
+`CreditAccount` is idempotent for a similar reason: a retry, or a recovery run after a crash, finds the `payment_credits` row and returns without crediting again. A credit that was already reversed is rejected with `CONFLICT`, so a compensated payment cannot be re-applied. `ReverseCredit` refuses to take a balance below zero: if the credited funds were already spent, the compensation fails, the saga emits a `saga.compensation.failed` event, and the payment is flagged for manual follow-up.
 
 ### 4.3 Terminal Events
 
