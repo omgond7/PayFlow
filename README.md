@@ -72,7 +72,7 @@ PayFlow is built around making each of those failures impossible or detectable:
 **Data and consistency**
 - Double-entry accounting invariant enforced in the domain layer
 - Pessimistic locking for balances, optimistic locking for payment state
-- Postgres enums, `CHECK` constraints, partial indexes, versioned Flyway migrations
+- Schema-per-service in Postgres, each with its own Flyway history; enums, `CHECK` constraints, partial indexes
 - CP core (payments, accounts, ledger) vs. AP edge (notifications), chosen on purpose
 
 </td>
@@ -222,16 +222,16 @@ sequenceDiagram
     P->>L: PostTransaction(debit −x, credit +x)
     L->>L: assert Σ amounts = 0
     L-->>P: POSTED
-    P->>DB: status COMPLETED + outbox row (one transaction)
+    P->>DB: status COMPLETED
     P-->>G: COMPLETED
     G-->>C: 201 Created
-    DB-->>K: poller publishes payment.events (key = paymentId)
+    DB-->>K: each service's outbox poller publishes its own events<br/>(payment.events · account.events · ledger.events)
 
     rect rgba(248,113,113,0.12)
     Note over P,L: Any step fails or times out → compensate completed steps in reverse
     P->>L: ReverseTransaction (counter-entries, never deletes)
     P->>A: ReverseDebit / ReleaseFunds
-    P->>DB: FAILED → COMPENSATING → COMPENSATED + outbox row
+    P->>DB: FAILED → COMPENSATING → COMPENSATED
     end
 ```
 
@@ -363,7 +363,7 @@ erDiagram
 ```mermaid
 flowchart LR
     subgraph tx["One Postgres transaction"]
-        s["UPDATE payments<br/>SET status = 'COMPLETED'"]
+        s["business state change<br/>(e.g. debit an account)"]
         o["INSERT INTO outbox_events<br/>(published_at = NULL)"]
     end
     tx -- COMMIT --> poll
@@ -492,7 +492,7 @@ git clone https://github.com/omgond7/PayFlow.git && cd PayFlow
 ```
 
 ```bash
-cp .env.example .env && echo "PAYFLOW_JWT_SECRET=$(openssl rand -hex 32)" >> .env
+cp .env.example .env && sed -i.bak "s/^PAYFLOW_JWT_SECRET=.*/PAYFLOW_JWT_SECRET=$(openssl rand -hex 32)/" .env
 ```
 
 ```bash
@@ -612,6 +612,12 @@ Accounts, payments and the ledger reject writes rather than risk inconsistency: 
 </details>
 
 <details>
+<summary><b>Schema per service, one Postgres instance</b></summary>
+
+Account, ledger and payment each own a Postgres schema (`account`, `ledger`, `payment`), with their own Flyway history table and migrations under `db/migration/<service>`. No service can see or migrate another's tables. The reconciler is the single deliberate exception: a read-only auditor with `search_path = payment, ledger`. One instance keeps local development cheap, and moving a schema to its own database later is a connection-string change.
+</details>
+
+<details>
 <summary><b>Pessimistic locks on balances, optimistic locks on payments</b></summary>
 
 Balances on hot accounts are highly contended, so retry storms under optimistic locking would be worse than queueing on a row lock. Payment rows are rarely contended (one orchestrator per payment), so a `version` column is cheaper. That same column also serves as the recovery lease.
@@ -639,8 +645,9 @@ Saga steps spend almost all their time blocked on gRPC and JDBC. `Executors.newV
 
 ## 🗺 Roadmap
 
+- [ ] **Credit the destination account.** The ledger records both legs, but only the source account balance changes today. `AccountService.creditAccount` exists and needs a `CreditAccount` gRPC, a saga step and a compensation path
+- [ ] Publish `payment.completed` / `payment.compensated` events from the saga (the payment outbox only emits `saga.start` today, so the notification service sees "initiated" but never "completed")
 - [ ] Cache or pool Spring Statemachine instances (the 88 µs hot spot above)
-- [ ] Separate database per service in Docker Compose (today they share `payflow_dev`)
 - [ ] Testcontainers for the whole stack in CI
 - [ ] Multi-currency payments with FX legs in the ledger
 - [ ] Outgoing webhook delivery with signed payloads and exponential backoff
