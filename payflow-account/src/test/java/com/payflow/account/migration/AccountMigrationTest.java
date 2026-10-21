@@ -15,8 +15,8 @@ public class AccountMigrationTest {
 
     @Test
     void testV1MigrationScriptContainsAccountsAndUniqueIndex() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V1__create_accounts.sql");
-        assertTrue(resource.exists(), "V1__create_accounts.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/account/V1__create_accounts.sql");
+        assertTrue(resource.exists(), "V1__create_accounts.sql must exist in db/migration/account/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -44,8 +44,8 @@ public class AccountMigrationTest {
 
     @Test
     void testV2MigrationScriptContainsHoldsAndActiveExpiresPartialIndex() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V2__create_holds.sql");
-        assertTrue(resource.exists(), "V2__create_holds.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/account/V2__create_holds.sql");
+        assertTrue(resource.exists(), "V2__create_holds.sql must exist in db/migration/account/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -69,8 +69,8 @@ public class AccountMigrationTest {
 
     @Test
     void testV3MigrationScriptContainsOutboxEventsTable() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V3__create_outbox.sql");
-        assertTrue(resource.exists(), "V3__create_outbox.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/account/V3__create_outbox.sql");
+        assertTrue(resource.exists(), "V3__create_outbox.sql must exist in db/migration/account/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);

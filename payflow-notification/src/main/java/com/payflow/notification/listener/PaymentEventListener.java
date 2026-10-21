@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.payflow.notification.dto.PaymentEventPayload;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,7 +101,10 @@ public class PaymentEventListener {
     }
 
     private PaymentEventPayload parsePayload(Object rawPayload) throws Exception {
-        if (rawPayload instanceof PaymentEventPayload payload) {
+        if (rawPayload instanceof ConsumerRecord<?, ?> record) {
+            // With a bare Object parameter Spring Kafka passes the whole record, not its value.
+            return parsePayload(record.value());
+        } else if (rawPayload instanceof PaymentEventPayload payload) {
             return payload;
         } else if (rawPayload instanceof byte[] bytes) {
             return objectMapper.readValue(new String(bytes, StandardCharsets.UTF_8), PaymentEventPayload.class);

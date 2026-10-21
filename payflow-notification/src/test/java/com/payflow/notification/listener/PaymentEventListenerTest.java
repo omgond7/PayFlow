@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -100,6 +101,22 @@ public class PaymentEventListenerTest {
         assertEquals(1.0, meterRegistry.get("payflow.notifications.sent.total")
                 .tag("event_type", "payment.compensated")
                 .tag("status", "REFUNDED")
+                .counter().count());
+    }
+
+    @Test
+    @DisplayName("Unwraps a ConsumerRecord that Spring Kafka passes for an Object payload parameter")
+    void testConsumerRecordPayloadIsUnwrapped() {
+        String json = """
+                {"paymentId": "550e8400-e29b-41d4-a716-446655440009", "amount": 1200,
+                 "currency": "INR", "status": "CREATED"}
+                """;
+        ConsumerRecord<String, String> record = new ConsumerRecord<>("payment.events", 2, 0L, "key", json);
+
+        assertDoesNotThrow(() -> listener.onPaymentEvent(record, "payment.events", 2, 0L, "key"));
+
+        assertEquals(1.0, meterRegistry.get("payflow.notifications.received.total")
+                .tag("event_type", "payment.created")
                 .counter().count());
     }
 

@@ -15,8 +15,8 @@ public class PaymentMigrationTest {
 
     @Test
     void testV1MigrationScriptContainsAllRequiredSchemasAndConstraints() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V1__create_payments.sql");
-        assertTrue(resource.exists(), "V1__create_payments.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/payment/V1__create_payments.sql");
+        assertTrue(resource.exists(), "V1__create_payments.sql must exist in db/migration/payment/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -46,8 +46,8 @@ public class PaymentMigrationTest {
 
     @Test
     void testV2MigrationScriptContainsSagaStepsAndForeignKey() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V2__create_saga_steps.sql");
-        assertTrue(resource.exists(), "V2__create_saga_steps.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/payment/V2__create_saga_steps.sql");
+        assertTrue(resource.exists(), "V2__create_saga_steps.sql must exist in db/migration/payment/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -68,8 +68,8 @@ public class PaymentMigrationTest {
 
     @Test
     void testV3MigrationScriptContainsOutboxEventsAndPartialIndex() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V3__create_outbox.sql");
-        assertTrue(resource.exists(), "V3__create_outbox.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/payment/V3__create_outbox.sql");
+        assertTrue(resource.exists(), "V3__create_outbox.sql must exist in db/migration/payment/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -82,8 +82,8 @@ public class PaymentMigrationTest {
 
     @Test
     void testV4MigrationScriptContainsDeadLetterQueueAndIndexes() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V4__create_dead_letter_queue.sql");
-        assertTrue(resource.exists(), "V4__create_dead_letter_queue.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/payment/V4__create_dead_letter_queue.sql");
+        assertTrue(resource.exists(), "V4__create_dead_letter_queue.sql must exist in db/migration/payment/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);

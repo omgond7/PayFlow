@@ -14,8 +14,8 @@ public class LedgerMigrationTest {
 
     @Test
     void testV1MigrationScriptContainsTransactionsAndEntries() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V1__create_ledger.sql");
-        assertTrue(resource.exists(), "V1__create_ledger.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/ledger/V1__create_ledger.sql");
+        assertTrue(resource.exists(), "V1__create_ledger.sql must exist in db/migration/ledger/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);
@@ -51,8 +51,8 @@ public class LedgerMigrationTest {
 
     @Test
     void testV2MigrationScriptContainsOutboxEventsTable() throws IOException {
-        ClassPathResource resource = new ClassPathResource("db/migration/V2__create_outbox.sql");
-        assertTrue(resource.exists(), "V2__create_outbox.sql must exist in db/migration/");
+        ClassPathResource resource = new ClassPathResource("db/migration/ledger/V2__create_outbox.sql");
+        assertTrue(resource.exists(), "V2__create_outbox.sql must exist in db/migration/ledger/");
 
         String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertNotNull(sql);

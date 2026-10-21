@@ -28,7 +28,7 @@
         <resilience4j.version>2.2.0</resilience4j.version>
         <spring-statemachine.version>4.0.0</spring-statemachine.version>
         <logstash-logback-encoder.version>7.4</logstash-logback-encoder.version>
-        <testcontainers.version>1.19.8</testcontainers.version>
+        <testcontainers.version>1.21.3</testcontainers.version>
         <jmh.version>1.37</jmh.version>
     </properties>
 
@@ -140,7 +140,9 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.2.5</version>
                     <configuration>
-                        <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+                        <!-- api.version pins the Docker API Testcontainers speaks: Docker Engine 29+ rejects the
+                             1.32 default and every *PostgresIntegrationTest silently skips as "Docker not available" -->
+                        <argLine>-Dnet.bytebuddy.experimental=true -Dapi.version=1.44</argLine>
                         <excludes>
                             <exclude>**/*IT.java</exclude>
                             <exclude>**/*IntegrationTest.java</exclude>

@@ -1,6 +1,26 @@
 spring:
   application:
     name: payflow-payment
+  # Each service owns one Postgres schema, so its Flyway history and tables never collide
+  # with another service's migrations even when they share a database.
+  datasource:
+    hikari:
+      schema: payment
+      data-source-properties:
+        # Bind JPA enum strings as untyped so Postgres casts them to the native enum
+        # columns (account_type, payment_status, ...) instead of rejecting varchar = enum.
+        stringtype: unspecified
+  flyway:
+    default-schema: payment
+    schemas: payment
+    locations: classpath:db/migration/payment
+  # This file shadows payflow-common's application.yml, so the outbox producer settings
+  # must be repeated here: the poller publishes byte[] payloads and relies on acks=all.
+  kafka:
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
 server:
   port: 8085

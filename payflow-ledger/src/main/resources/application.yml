@@ -1,6 +1,22 @@
 spring:
   application:
     name: payflow-ledger
+  # Each service owns one Postgres schema, so its Flyway history and tables never collide
+  # with another service's migrations even when they share a database.
+  datasource:
+    hikari:
+      schema: ledger
+  flyway:
+    default-schema: ledger
+    schemas: ledger
+    locations: classpath:db/migration/ledger
+  # This file shadows payflow-common's application.yml, so the outbox producer settings
+  # must be repeated here: the poller publishes byte[] payloads and relies on acks=all.
+  kafka:
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
 server:
   port: 8087

@@ -1,11 +1,20 @@
 spring:
   application:
     name: payflow-reconciler
+  # Read-only auditor across the payment and ledger schemas; it owns no tables.
+  datasource:
+    hikari:
+      connection-init-sql: SET search_path TO payment, ledger
+  flyway:
+    enabled: false
 
 server:
   port: 8083
 
 payflow:
+  outbox:
+    poller:
+      enabled: false
   reconciliation:
     cron: "${PAYFLOW_RECONCILIATION_CRON:0 */5 * * * *}"
     batch-size: ${PAYFLOW_RECONCILIATION_BATCH_SIZE:1000}

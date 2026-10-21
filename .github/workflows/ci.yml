@@ -100,7 +100,7 @@ jobs:
           cache: 'maven'
 
       - name: Run Integration & End-to-End Tests
-        run: mvn test -Dtest="*IT,*E2ETest" -Dsurefire.failIfNoSpecifiedTests=false
+        run: mvn test -Dtest="*IT,*IntegrationTest*,*E2ETest*" -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Upload Test Results on Failure
         if: failure()

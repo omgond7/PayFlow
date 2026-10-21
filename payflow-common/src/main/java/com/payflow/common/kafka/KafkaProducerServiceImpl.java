@@ -3,8 +3,8 @@ package com.payflow.common.kafka;
 import com.payflow.common.outbox.KafkaProducerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -19,20 +19,30 @@ import java.util.concurrent.TimeoutException;
  * Spring Kafka implementation of {@link KafkaProducerService} providing synchronous, acknowledged sends for outbox reliability.
  */
 @Component
+// The template is resolved lazily instead of guarded by @ConditionalOnBean(KafkaTemplate): when
+// component-scanned, that condition runs before Kafka auto-configuration registers the template,
+// which silently dropped this bean and left every outbox row unpublished.
 @ConditionalOnClass(KafkaTemplate.class)
-@ConditionalOnBean(KafkaTemplate.class)
 @SuppressWarnings("null")
 public class KafkaProducerServiceImpl implements KafkaProducerService {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaProducerServiceImpl.class);
     private static final long DEFAULT_SEND_TIMEOUT_SECONDS = 5;
+    private final ObjectProvider<KafkaTemplate<String, byte[]>> kafkaTemplateProvider;
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
     private final long sendTimeoutSeconds;
 
     @Autowired
     public KafkaProducerServiceImpl(
-            KafkaTemplate<String, byte[]> kafkaTemplate,
+            ObjectProvider<KafkaTemplate<String, byte[]>> kafkaTemplateProvider,
             @org.springframework.beans.factory.annotation.Value("${payflow.kafka.send-timeout-seconds:5}") long sendTimeoutSeconds) {
+        this.kafkaTemplateProvider = kafkaTemplateProvider;
+        this.kafkaTemplate = null;
+        this.sendTimeoutSeconds = sendTimeoutSeconds;
+    }
+
+    public KafkaProducerServiceImpl(KafkaTemplate<String, byte[]> kafkaTemplate, long sendTimeoutSeconds) {
+        this.kafkaTemplateProvider = null;
         this.kafkaTemplate = kafkaTemplate;
         this.sendTimeoutSeconds = sendTimeoutSeconds;
     }
@@ -41,10 +51,19 @@ public class KafkaProducerServiceImpl implements KafkaProducerService {
         this(kafkaTemplate, DEFAULT_SEND_TIMEOUT_SECONDS);
     }
 
+    private KafkaTemplate<String, byte[]> template() {
+        KafkaTemplate<String, byte[]> template = kafkaTemplate != null ? kafkaTemplate
+                : (kafkaTemplateProvider != null ? kafkaTemplateProvider.getIfAvailable() : null);
+        if (template == null) {
+            throw new IllegalStateException("No KafkaTemplate is configured; cannot publish events");
+        }
+        return template;
+    }
+
     @Override
     public void publish(String topic, String key, byte[] value) {
         try {
-            CompletableFuture<SendResult<String, byte[]>> future = kafkaTemplate.send(topic, key, value);
+            CompletableFuture<SendResult<String, byte[]>> future = template().send(topic, key, value);
             SendResult<String, byte[]> result = future.get(sendTimeoutSeconds, TimeUnit.SECONDS);
             log.debug("Published Kafka event to topic={}, key={}, partition={}, offset={}",
                     topic, key, result.getRecordMetadata().partition(), result.getRecordMetadata().offset());

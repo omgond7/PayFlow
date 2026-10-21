@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -20,7 +20,9 @@ import java.nio.charset.StandardCharsets;
  */
 @Component
 @ConditionalOnClass(JdbcTemplate.class)
-@ConditionalOnBean(JdbcTemplate.class)
+// Property-based rather than @ConditionalOnBean(JdbcTemplate): this class is also component-scanned,
+// where bean conditions run before auto-configured JdbcTemplate exists and silently drop the bean.
+@ConditionalOnProperty(prefix = "spring.datasource", name = "url")
 @SuppressWarnings("null")
 public class PostgresDlqWriter {
 

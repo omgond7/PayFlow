@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,7 +22,11 @@ import java.util.List;
  */
 @Component
 @ConditionalOnClass(JdbcTemplate.class)
-@ConditionalOnBean({JdbcTemplate.class, KafkaProducerService.class})
+// Property-based rather than @ConditionalOnBean: this class is also component-scanned, where bean
+// conditions run before the auto-configured JdbcTemplate exists and silently drop the poller.
+// Services that only read another service's schema (gateway, reconciler) set
+// payflow.outbox.poller.enabled=false so they never publish rows they do not own.
+@ConditionalOnExpression("'${spring.datasource.url:}' != '' and ${payflow.outbox.poller.enabled:true}")
 @SuppressWarnings("null")
 public class OutboxPoller {
 

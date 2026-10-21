@@ -1,6 +1,12 @@
 spring:
   application:
     name: payflow-gateway
+  # The admin DLQ API reads dead_letter_queue, which the payment service owns.
+  datasource:
+    hikari:
+      schema: payment
+  flyway:
+    enabled: false
   threads:
     virtual:
       enabled: true
@@ -9,6 +15,9 @@ server:
   port: 8080
 
 payflow:
+  outbox:
+    poller:
+      enabled: false
   jwt:
     secret: ${PAYFLOW_JWT_SECRET:}
     expiration-ms: ${PAYFLOW_JWT_EXPIRATION_MS:3600000}

@@ -233,6 +233,17 @@ public class PaymentRepositoryPostgresIntegrationTest {
         @DisplayName("7. JpaSagaStepRepository batch creation, query, and status update in PostgreSQL")
         void testSagaStepOperations() {
             UUID paymentId = UUID.randomUUID();
+            // saga_steps.payment_id is a foreign key, so the parent payment must exist first
+            paymentRepository.save(new Payment(
+                    paymentId,
+                    "pg-saga-" + UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    1000L,
+                    "INR",
+                    "Saga step test"
+            ));
+
             SagaStep step1 = new SagaStep(paymentId, StepName.VALIDATE, 1);
             SagaStep step2 = new SagaStep(paymentId, StepName.HOLD, 2);
             SagaStep step3 = new SagaStep(paymentId, StepName.DEBIT, 3);

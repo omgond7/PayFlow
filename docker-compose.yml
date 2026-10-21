@@ -110,6 +110,9 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.account
     container_name: payflow-account
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8086:8086"
       - "50052:50052"
@@ -142,6 +145,9 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.ledger
     container_name: payflow-ledger
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8087:8087"
       - "50053:50053"
@@ -174,6 +180,9 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.payment
     container_name: payflow-payment
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8085:8085"
       - "50051:50051"
@@ -212,6 +221,9 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.gateway
     container_name: payflow-gateway
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8080:8080"
       - "8081:8081"
@@ -231,6 +243,8 @@ services:
       PAYFLOW_REDIS_PORT: 6379
       PAYFLOW_KAFKA_BROKERS: kafka:29092
       PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
+      # Required: the gateway refuses to start without a >= 32-byte secret. Set it in .env.
+      PAYFLOW_JWT_SECRET: ${PAYFLOW_JWT_SECRET:-}
       GRPC_CLIENT_PAYMENT_SERVICE_ADDRESS: static://payment-service:50051
       GRPC_CLIENT_ACCOUNT_SERVICE_ADDRESS: static://account-service:50052
       GRPC_CLIENT_LEDGER_SERVICE_ADDRESS: static://ledger-service:50053
@@ -253,14 +267,21 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.notification
     container_name: payflow-notification
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8082:8082"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       PAYFLOW_KAFKA_BROKERS: kafka:29092
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
       PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
     depends_on:
       kafka:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   reconciler-service:
@@ -268,6 +289,9 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.reconciler
     container_name: payflow-reconciler
+    # MaxRAMPercentage in the Dockerfile sizes the heap from this limit; without it
+    # every JVM sizes itself for the whole Docker VM and the kernel OOM-kills them.
+    mem_limit: 768m
     ports:
       - "8083:8083"
     environment:
@@ -279,9 +303,14 @@ services:
       PAYFLOW_POSTGRES_USER: payflow
       PAYFLOW_POSTGRES_PASSWORD: payflow
       PAYFLOW_POSTGRES_DB_NAME: payflow_dev
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       PAYFLOW_JAEGER_ENDPOINT: http://jaeger:4317
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:
