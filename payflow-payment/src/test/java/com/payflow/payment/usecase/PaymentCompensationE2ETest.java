@@ -47,6 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -130,11 +131,15 @@ public class PaymentCompensationE2ETest {
     private SagaOrchestrator sagaOrchestrator;
     private AtomicBoolean simulateLedgerCreditFailure;
     private AtomicBoolean simulateAccountDebitFailure;
+    private AtomicBoolean loseNextReverseDebitResponse;
+    private java.util.concurrent.atomic.AtomicInteger reverseDebitCalls;
 
     @BeforeEach
     void setUp() {
         simulateLedgerCreditFailure = new AtomicBoolean(false);
         simulateAccountDebitFailure = new AtomicBoolean(false);
+        loseNextReverseDebitResponse = new AtomicBoolean(false);
+        reverseDebitCalls = new java.util.concurrent.atomic.AtomicInteger();
 
         AccountServicePort accountServicePort = new AccountServicePort() {
             @Override
@@ -162,7 +167,12 @@ public class PaymentCompensationE2ETest {
 
             @Override
             public void reverseDebit(UUID accountId, UUID paymentId) {
+                reverseDebitCalls.incrementAndGet();
                 accountService.reverseDebit(accountId, paymentId);
+                // The reversal committed but the caller never saw the response (timeout, dropped connection)
+                if (loseNextReverseDebitResponse.compareAndSet(true, false)) {
+                    throw new RuntimeException("Simulated lost response after ReverseDebit committed");
+                }
             }
 
             @Override
@@ -319,6 +329,48 @@ public class PaymentCompensationE2ETest {
 
         assertEquals(2000L, bobAfter.account().getBalance(), "Bob's balance must remain 2000 INR");
         assertEquals(2000L, bobAfter.availableBalance(), "Bob's available balance must remain 2000 INR");
+    }
+
+    @Test
+    @DisplayName("2b. Compensation retry after a lost ReverseDebit response refunds the source exactly once")
+    void testCompensation_RetryAfterLostReverseDebitResponseDoesNotRefundTwice() {
+        Account alice = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 10000L);
+        Account bob = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 2000L);
+
+        // The ledger fails at the LEDGER step, forcing compensation. The first ReverseDebit commits its
+        // refund but reports failure, so the saga retries it.
+        simulateLedgerCreditFailure.set(true);
+        loseNextReverseDebitResponse.set(true);
+
+        Payment payment = paymentService.createPayment(
+                "comp-lost-response-" + UUID.randomUUID(),
+                alice.getId(),
+                bob.getId(),
+                3000L,
+                "INR",
+                "Lost response during compensation",
+                null
+        );
+
+        Payment finalPayment = sagaOrchestrator.executePayment(payment);
+
+        assertEquals(PaymentStatus.COMPENSATED, finalPayment.getStatus());
+        assertFalse(finalPayment.getErrorMessage().contains("CRITICAL"), "The retry succeeded, so no manual follow-up is needed");
+        assertEquals(2, reverseDebitCalls.get(), "The saga must have retried ReverseDebit after the lost response");
+
+        AccountWithBalance aliceAfter = accountService.getAccount(alice.getId());
+        assertEquals(10000L, aliceAfter.account().getBalance(),
+                "Alice was debited 3000 and refunded once; a double refund would leave her with 13000");
+        assertEquals(0L, aliceAfter.activeHolds());
+        assertEquals(2000L, accountService.getAccount(bob.getId()).account().getBalance());
+
+        List<SagaStep> steps = sagaStepRepository.findByPaymentId(payment.getId());
+        assertEquals(StepStatus.COMPENSATED,
+                steps.stream().filter(s -> s.getStepName() == StepName.DEBIT).findFirst().orElseThrow().getStatus());
+
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'DebitReversed'",
+                Integer.class, alice.getId().toString()), "Exactly one DebitReversed event");
     }
 
     @Test

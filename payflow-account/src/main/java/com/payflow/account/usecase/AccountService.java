@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -307,6 +308,13 @@ public class AccountService {
             return account;
         }
 
+        // A released hold means the payment was compensated (or its debit reversed). A late retry of
+        // the original debit must not take the money again.
+        if (holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.RELEASED).isPresent()) {
+            throw PayFlowException.conflict(String.format(
+                    "Hold for payment %s was already released; refusing to debit account %s", paymentId, accountId));
+        }
+
         Optional<Hold> activeHold = holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.ACTIVE);
         if (activeHold.isPresent()) {
             Hold hold = activeHold.get();
@@ -346,11 +354,24 @@ public class AccountService {
     }
 
     /**
-     * Reverses a previous debit by retrieving the amount from the captured or existing hold.
+     * Reverses a payment's debit (compensation step in payment sagas), at most once.
+     *
+     * <p>What was debited is defined by the payment's {@code CAPTURED} hold. Reversing credits that
+     * amount back and moves the hold to {@code RELEASED}, which is the record that the refund happened.
+     * The account row is locked first, so concurrent retries serialise on it and the second one finds
+     * the hold already released.
+     *
+     * <ul>
+     *   <li>{@code CAPTURED} hold: refund it, release the hold, emit {@code DebitReversed}.</li>
+     *   <li>{@code RELEASED} hold: already reversed (or released before any debit). No-op.</li>
+     *   <li>{@code ACTIVE} or {@code EXPIRED} hold: the debit never happened, so there is nothing to
+     *       refund. No-op. Crediting here would create money.</li>
+     *   <li>No hold at all: {@code NOT_FOUND}, since the amount cannot be determined.</li>
+     * </ul>
      *
      * @param accountId Account UUID
      * @param paymentId Payment UUID
-     * @return updated Account entity
+     * @return the Account entity, refunded if this call performed the reversal
      */
     @Transactional
     public Account reverseDebit(UUID accountId, UUID paymentId) {
@@ -361,69 +382,49 @@ public class AccountService {
             throw PayFlowException.validation("paymentId must not be null");
         }
 
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> PayFlowException.notFound("Account not found: " + accountId));
+
         Optional<Hold> capturedHold = holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.CAPTURED);
         if (capturedHold.isPresent()) {
-            return reverseDebit(accountId, paymentId, capturedHold.get().getAmount(), null);
+            Hold hold = capturedHold.get();
+            if (!hold.getAccountId().equals(accountId)) {
+                throw PayFlowException.validation(String.format(
+                        "Hold %s belongs to account %s, not %s", hold.getId(), hold.getAccountId(), accountId));
+            }
+
+            long amount = hold.getAmount();
+            account.credit(amount);
+            Account savedAccount = accountRepository.save(account);
+            hold.release();
+            holdRepository.save(hold);
+
+            Map<String, Object> eventPayload = Map.of(
+                    "accountId", accountId.toString(),
+                    "paymentId", paymentId.toString(),
+                    "amount", amount,
+                    "newBalance", savedAccount.getBalance(),
+                    "currency", savedAccount.getCurrency(),
+                    "reversedAt", Instant.now().toString()
+            );
+            outboxWriter.insertEvent(AGGREGATE_TYPE, accountId.toString(), "DebitReversed", eventPayload);
+
+            log.info("Reversed debit of {} {} on account {} for payment {}. New balance: {}",
+                    amount, savedAccount.getCurrency(), accountId, paymentId, savedAccount.getBalance());
+            return savedAccount;
         }
 
-        Optional<Hold> activeHold = holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.ACTIVE);
-        if (activeHold.isPresent()) {
-            return reverseDebit(accountId, paymentId, activeHold.get().getAmount(), null);
+        for (HoldStatus status : List.of(HoldStatus.RELEASED, HoldStatus.ACTIVE, HoldStatus.EXPIRED)) {
+            if (holdRepository.findByPaymentIdAndStatus(paymentId, status).isPresent()) {
+                log.info("No captured debit to reverse for payment {} on account {} (hold is {})",
+                        paymentId, accountId, status);
+                return account;
+            }
         }
 
         throw PayFlowException.notFound(String.format(
                 "No hold record found for payment %s on account %s to determine reverse debit amount",
                 paymentId, accountId));
-    }
-
-    /**
-     * Reverses a previous debit (compensation step in payment sagas or refund).
-     *
-     * @param accountId Account UUID
-     * @param paymentId Payment UUID
-     * @param amount    Amount to credit back
-     * @param currency  Currency code
-     * @return updated Account entity
-     */
-    @Transactional
-    public Account reverseDebit(UUID accountId, UUID paymentId, long amount, String currency) {
-        if (accountId == null) {
-            throw PayFlowException.validation("accountId must not be null");
-        }
-        if (paymentId == null) {
-            throw PayFlowException.validation("paymentId must not be null");
-        }
-        if (amount <= 0) {
-            throw PayFlowException.validation("Reverse debit amount must be strictly positive");
-        }
-
-        String normalizedCurrency = currency != null ? currency.trim().toUpperCase() : null;
-
-        Account account = accountRepository.findByIdForUpdate(accountId)
-                .orElseThrow(() -> PayFlowException.notFound("Account not found: " + accountId));
-
-        if (normalizedCurrency != null && !account.getCurrency().equalsIgnoreCase(normalizedCurrency)) {
-            throw PayFlowException.validation(String.format(
-                    "Currency mismatch for account %s: expected %s, got %s",
-                    accountId, account.getCurrency(), normalizedCurrency));
-        }
-
-        account.credit(amount);
-        Account savedAccount = accountRepository.save(account);
-
-        Map<String, Object> eventPayload = Map.of(
-                "accountId", accountId.toString(),
-                "paymentId", paymentId.toString(),
-                "amount", amount,
-                "newBalance", savedAccount.getBalance(),
-                "currency", savedAccount.getCurrency(),
-                "reversedAt", Instant.now().toString()
-        );
-        outboxWriter.insertEvent(AGGREGATE_TYPE, accountId.toString(), "DebitReversed", eventPayload);
-
-        log.info("Reversed debit of {} {} on account {} for payment {}. New balance: {}",
-                amount, savedAccount.getCurrency(), accountId, paymentId, savedAccount.getBalance());
-        return savedAccount;
     }
 
     /**

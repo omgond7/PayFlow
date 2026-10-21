@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -60,6 +61,9 @@ public class AccountServiceTest {
     @BeforeEach
     void setUp() {
         accountService = new AccountService(accountRepository, holdRepository, outboxWriter, paymentCreditRepository);
+        // Default: the payment has no hold in any status. Tests stub the status they care about,
+        // and a later, more specific stub wins over this one.
+        lenient().when(holdRepository.findByPaymentIdAndStatus(any(), any())).thenReturn(Optional.empty());
         accountId = UUID.randomUUID();
         ownerId = UUID.randomUUID();
         paymentId = UUID.randomUUID();
@@ -314,19 +318,112 @@ public class AccountServiceTest {
         assertEquals(ErrorCode.INSUFFICIENT_FUNDS, ex.getCode());
     }
 
+    private Hold capturedHold(long amount) {
+        Hold hold = new Hold(null, accountId, paymentId, amount, Instant.now().plus(Duration.ofMinutes(15)));
+        hold.capture();
+        return hold;
+    }
+
     @Test
-    @DisplayName("reverseDebit: credits account back and emits DebitReversed outbox event")
+    @DisplayName("reverseDebit: refunds the captured amount once, releases the hold and emits DebitReversed")
     void testReverseDebit_Success() {
         Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7000);
+        Hold hold = capturedHold(3000L);
 
         when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.CAPTURED)).thenReturn(Optional.of(hold));
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Account updated = accountService.reverseDebit(accountId, paymentId, 3000L, "INR");
+        Account updated = accountService.reverseDebit(accountId, paymentId);
 
         assertEquals(10000L, updated.getBalance());
-        verify(accountRepository).save(account);
+        assertEquals(HoldStatus.RELEASED, hold.getStatus(), "The released hold is the record that the refund happened");
+        verify(holdRepository).save(hold);
         verify(outboxWriter).insertEvent(eq("account"), eq(accountId.toString()), eq("DebitReversed"), any());
+    }
+
+    @Test
+    @DisplayName("reverseDebit: a retry after the refund (hold already RELEASED) does not refund again")
+    void testReverseDebit_IdempotentOnRetry() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 10000);
+        Hold released = capturedHold(3000L);
+        released.release();
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.RELEASED)).thenReturn(Optional.of(released));
+
+        Account result = accountService.reverseDebit(accountId, paymentId);
+
+        assertEquals(10000L, result.getBalance(), "A second reversal must not credit the account again");
+        verify(accountRepository, never()).save(any(Account.class));
+        verify(holdRepository, never()).save(any(Hold.class));
+        verify(outboxWriter, never()).insertEvent(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("reverseDebit: an ACTIVE hold means nothing was debited, so nothing is refunded")
+    void testReverseDebit_ActiveHoldIsNoOp() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7000);
+        Hold active = new Hold(null, accountId, paymentId, 3000L, Instant.now().plus(Duration.ofMinutes(15)));
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.ACTIVE)).thenReturn(Optional.of(active));
+
+        Account result = accountService.reverseDebit(accountId, paymentId);
+
+        assertEquals(7000L, result.getBalance(), "Crediting an undebited account would create money");
+        assertEquals(HoldStatus.ACTIVE, active.getStatus());
+        verify(accountRepository, never()).save(any(Account.class));
+        verify(outboxWriter, never()).insertEvent(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("reverseDebit: NOT_FOUND when the payment has no hold, since the amount cannot be determined")
+    void testReverseDebit_NoHold() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7000);
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.reverseDebit(accountId, paymentId));
+
+        assertEquals(ErrorCode.NOT_FOUND, ex.getCode());
+        assertEquals(7000L, account.getBalance());
+    }
+
+    @Test
+    @DisplayName("reverseDebit: rejects a hold that belongs to a different account")
+    void testReverseDebit_HoldBelongsToOtherAccount() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7000);
+        Hold otherAccountsHold = new Hold(null, UUID.randomUUID(), paymentId, 3000L, Instant.now().plus(Duration.ofMinutes(15)));
+        otherAccountsHold.capture();
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.CAPTURED)).thenReturn(Optional.of(otherAccountsHold));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.reverseDebit(accountId, paymentId));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR, ex.getCode());
+        assertEquals(7000L, account.getBalance());
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
+    @DisplayName("debitAccount: refuses a late retry once the payment's hold was released, so a reversed debit is not re-taken")
+    void testDebitAccount_RefusedAfterHoldReleased() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 10000);
+        Hold released = capturedHold(3000L);
+        released.release();
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.RELEASED)).thenReturn(Optional.of(released));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.debitAccount(accountId, paymentId, 3000L, "INR"));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertEquals(10000L, account.getBalance());
+        verify(accountRepository, never()).save(any(Account.class));
     }
 
     @Test

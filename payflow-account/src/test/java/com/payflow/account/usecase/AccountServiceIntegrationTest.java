@@ -165,39 +165,65 @@ public class AccountServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Debit & Reverse Flow: Debit -> ReverseDebit -> Outbox verification")
+    @DisplayName("Hold -> Debit -> ReverseDebit refunds exactly once, however often the reversal is retried")
     void testDebitAndReverseFlow() {
-        UUID ownerId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
 
-        Account account = accountService.createAccount(ownerId, AccountType.USER, "INR", 8000L);
-        entityManager.flush();
-
-        // Direct debit
+        Account account = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 8000L);
+        accountService.holdFunds(account.getId(), paymentId, 2500L, "INR");
         accountService.debitAccount(account.getId(), paymentId, 2500L, "INR");
-        entityManager.flush();
-
-        AccountWithBalance debited = accountService.getAccount(account.getId());
-        assertEquals(5500L, debited.account().getBalance());
-
-        // Reverse debit
-        accountService.reverseDebit(account.getId(), paymentId, 2500L, "INR");
         entityManager.flush();
         entityManager.clear();
 
-        AccountWithBalance reversed = accountService.getAccount(account.getId());
-        assertEquals(8000L, reversed.account().getBalance());
+        assertEquals(5500L, accountService.getAccount(account.getId()).account().getBalance());
 
-        // Verify outbox
+        // The saga retries compensation (gRPC @Retry, 3 attempts, recovery), so repeat the reversal
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            accountService.reverseDebit(account.getId(), paymentId);
+            entityManager.flush();
+            entityManager.clear();
+        }
+
+        AccountWithBalance reversed = accountService.getAccount(account.getId());
+        assertEquals(8000L, reversed.account().getBalance(), "Three reversals must refund the source exactly once");
+        assertEquals(0L, reversed.activeHolds());
+        assertEquals(HoldStatus.RELEASED,
+                holdRepository.findByPaymentIdAndStatus(paymentId, HoldStatus.RELEASED).orElseThrow().getStatus());
+
+        // A late retry of the original debit must not take the refunded money again
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.debitAccount(account.getId(), paymentId, 2500L, "INR"));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        entityManager.clear();
+        assertEquals(8000L, accountService.getAccount(account.getId()).account().getBalance());
+
         List<OutboxEvent> events = entityManager.getEntityManager()
                 .createQuery("SELECT o FROM OutboxEvent o WHERE o.aggregateId = :id ORDER BY o.id ASC", OutboxEvent.class)
                 .setParameter("id", account.getId().toString())
                 .getResultList();
 
-        assertEquals(3, events.size());
+        assertEquals(4, events.size(), "Only one DebitReversed event, however many retries");
         assertEquals("AccountCreated", events.get(0).getEventType());
-        assertEquals("AccountDebited", events.get(1).getEventType());
-        assertEquals("DebitReversed", events.get(2).getEventType());
+        assertEquals("FundsHeld", events.get(1).getEventType());
+        assertEquals("AccountDebited", events.get(2).getEventType());
+        assertEquals("DebitReversed", events.get(3).getEventType());
+    }
+
+    @Test
+    @DisplayName("ReverseDebit on a payment whose debit never happened leaves the balance alone")
+    void testReverseDebitBeforeDebitDoesNotCreateMoney() {
+        UUID paymentId = UUID.randomUUID();
+        Account account = accountService.createAccount(UUID.randomUUID(), AccountType.USER, "INR", 8000L);
+        accountService.holdFunds(account.getId(), paymentId, 2500L, "INR");
+        entityManager.flush();
+        entityManager.clear();
+
+        accountService.reverseDebit(account.getId(), paymentId);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(8000L, accountService.getAccount(account.getId()).account().getBalance());
+        assertEquals(2500L, accountService.getAccount(account.getId()).activeHolds(), "The hold is untouched");
     }
 
     @Test
