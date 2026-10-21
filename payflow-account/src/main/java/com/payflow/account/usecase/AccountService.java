@@ -4,9 +4,12 @@ import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountStatus;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.domain.Hold;
+import com.payflow.account.domain.CreditStatus;
 import com.payflow.account.domain.HoldStatus;
+import com.payflow.account.domain.PaymentCredit;
 import com.payflow.account.port.AccountRepository;
 import com.payflow.account.port.HoldRepository;
+import com.payflow.account.port.PaymentCreditRepository;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.common.outbox.OutboxWriter;
 import org.slf4j.Logger;
@@ -36,15 +39,18 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final HoldRepository holdRepository;
     private final OutboxWriter outboxWriter;
+    private final PaymentCreditRepository paymentCreditRepository;
 
     @Autowired
     public AccountService(
             AccountRepository accountRepository,
             HoldRepository holdRepository,
-            OutboxWriter outboxWriter) {
+            OutboxWriter outboxWriter,
+            PaymentCreditRepository paymentCreditRepository) {
         this.accountRepository = Objects.requireNonNull(accountRepository, "accountRepository must not be null");
         this.holdRepository = Objects.requireNonNull(holdRepository, "holdRepository must not be null");
         this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter must not be null");
+        this.paymentCreditRepository = Objects.requireNonNull(paymentCreditRepository, "paymentCreditRepository must not be null");
     }
 
     /**
@@ -421,7 +427,12 @@ public class AccountService {
     }
 
     /**
-     * Credits an account (e.g. crediting the destination account in a payment transfer).
+     * Credits the destination account of a payment, at most once per payment.
+     *
+     * <p>The account row is locked first, so concurrent retries serialise on it. A repeat call for a
+     * credit that is already {@code APPLIED} returns the current account without crediting again, which
+     * makes the saga's retry and recovery paths safe. Retrying a credit that was already reversed is
+     * rejected: the payment has been compensated and must not be re-applied.
      *
      * @param accountId Account UUID
      * @param paymentId Payment UUID
@@ -446,6 +457,22 @@ public class AccountService {
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> PayFlowException.notFound("Account not found: " + accountId));
 
+        Optional<PaymentCredit> existing = paymentCreditRepository.findByPaymentId(paymentId);
+        if (existing.isPresent()) {
+            PaymentCredit credit = existing.get();
+            if (!credit.getAccountId().equals(accountId) || credit.getAmount() != amount) {
+                throw PayFlowException.conflict(String.format(
+                        "Payment %s already credited account %s for %d; refusing a different credit",
+                        paymentId, credit.getAccountId(), credit.getAmount()));
+            }
+            if (credit.getStatus() == CreditStatus.REVERSED) {
+                throw PayFlowException.conflict(String.format(
+                        "Credit for payment %s was already reversed and cannot be re-applied", paymentId));
+            }
+            log.info("Credit already applied for payment {} on account {}; returning current state", paymentId, accountId);
+            return account;
+        }
+
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw PayFlowException.conflict(String.format(
                     "Account %s is not active (status: %s)", accountId, account.getStatus()));
@@ -459,6 +486,7 @@ public class AccountService {
 
         account.credit(amount);
         Account savedAccount = accountRepository.save(account);
+        paymentCreditRepository.save(new PaymentCredit(paymentId, accountId, amount));
 
         Map<String, Object> eventPayload = Map.of(
                 "accountId", accountId.toString(),
@@ -472,6 +500,65 @@ public class AccountService {
 
         log.info("Credited {} {} to account {} for payment {}. New balance: {}",
                 amount, savedAccount.getCurrency(), accountId, paymentId, savedAccount.getBalance());
+        return savedAccount;
+    }
+
+    /**
+     * Compensates {@link #creditAccount}: takes back the amount credited for a payment.
+     *
+     * <p>Idempotent. If the payment never credited this account, or the credit is already reversed,
+     * nothing changes. If the credited funds have since been spent the reversal fails with
+     * {@code INSUFFICIENT_FUNDS} rather than driving the balance negative; the saga surfaces that as an
+     * incomplete compensation for manual follow-up.
+     *
+     * @param accountId Account UUID
+     * @param paymentId Payment UUID
+     * @return updated Account entity
+     */
+    @Transactional
+    public Account reverseCredit(UUID accountId, UUID paymentId) {
+        if (accountId == null) {
+            throw PayFlowException.validation("accountId must not be null");
+        }
+        if (paymentId == null) {
+            throw PayFlowException.validation("paymentId must not be null");
+        }
+
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> PayFlowException.notFound("Account not found: " + accountId));
+
+        Optional<PaymentCredit> existing = paymentCreditRepository.findByPaymentId(paymentId);
+        if (existing.isEmpty() || !existing.get().getAccountId().equals(accountId)
+                || existing.get().getStatus() == CreditStatus.REVERSED) {
+            log.info("No applied credit to reverse for payment {} on account {}", paymentId, accountId);
+            return account;
+        }
+
+        PaymentCredit credit = existing.get();
+        long amount = credit.getAmount();
+        if (account.getBalance() < amount) {
+            throw PayFlowException.insufficientFunds(String.format(
+                    "Cannot reverse credit of %d on account %s for payment %s: balance is only %d",
+                    amount, accountId, paymentId, account.getBalance()));
+        }
+
+        account.debit(amount);
+        Account savedAccount = accountRepository.save(account);
+        credit.reverse();
+        paymentCreditRepository.save(credit);
+
+        Map<String, Object> eventPayload = Map.of(
+                "accountId", accountId.toString(),
+                "paymentId", paymentId.toString(),
+                "amount", amount,
+                "newBalance", savedAccount.getBalance(),
+                "currency", savedAccount.getCurrency(),
+                "reversedAt", Instant.now().toString()
+        );
+        outboxWriter.insertEvent(AGGREGATE_TYPE, accountId.toString(), "CreditReversed", eventPayload);
+
+        log.info("Reversed credit of {} on account {} for payment {}. New balance: {}",
+                amount, accountId, paymentId, savedAccount.getBalance());
         return savedAccount;
     }
 }

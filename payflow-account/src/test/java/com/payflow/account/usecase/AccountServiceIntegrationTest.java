@@ -2,12 +2,14 @@ package com.payflow.account.usecase;
 
 import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
+import com.payflow.account.adapter.out.persistence.JpaPaymentCreditRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.domain.Hold;
 import com.payflow.account.domain.HoldStatus;
 import com.payflow.account.port.AccountRepository;
 import com.payflow.account.port.HoldRepository;
+import com.payflow.account.port.PaymentCreditRepository;
 import com.payflow.common.error.ErrorCode;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.common.outbox.OutboxEvent;
@@ -35,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @EntityScan(basePackages = {"com.payflow.account.domain", "com.payflow.common.outbox"})
-@Import({JpaAccountRepository.class, JpaHoldRepository.class, OutboxWriter.class})
+@Import({JpaAccountRepository.class, JpaHoldRepository.class, JpaPaymentCreditRepository.class, OutboxWriter.class})
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:account_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_NAME=NULL",
         "spring.flyway.enabled=false",
@@ -51,6 +53,9 @@ public class AccountServiceIntegrationTest {
     private HoldRepository holdRepository;
 
     @Autowired
+    private PaymentCreditRepository paymentCreditRepository;
+
+    @Autowired
     private OutboxWriter outboxWriter;
 
     @Autowired
@@ -60,7 +65,7 @@ public class AccountServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        accountService = new AccountService(accountRepository, holdRepository, outboxWriter);
+        accountService = new AccountService(accountRepository, holdRepository, outboxWriter, paymentCreditRepository);
     }
 
     @Test
@@ -206,5 +211,39 @@ public class AccountServiceIntegrationTest {
                 accountService.holdFunds(account.getId(), UUID.randomUUID(), 1500L, "INR"));
 
         assertEquals(ErrorCode.INSUFFICIENT_FUNDS, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("Destination credit is applied once, survives retries, and reverses cleanly")
+    void testCreditIsIdempotentAndReversible() {
+        UUID paymentId = UUID.randomUUID();
+        Account merchant = accountService.createAccount(UUID.randomUUID(), AccountType.MERCHANT, "INR", 0L);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(2500L, accountService.creditAccount(merchant.getId(), paymentId, 2500L, "INR").getBalance());
+        entityManager.flush();
+        entityManager.clear();
+
+        // A retry (saga recovery) must not credit again
+        assertEquals(2500L, accountService.creditAccount(merchant.getId(), paymentId, 2500L, "INR").getBalance());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(0L, accountService.reverseCredit(merchant.getId(), paymentId).getBalance());
+        entityManager.flush();
+        entityManager.clear();
+
+        // A second reversal is a no-op, and a reversed credit cannot be re-applied
+        assertEquals(0L, accountService.reverseCredit(merchant.getId(), paymentId).getBalance());
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.creditAccount(merchant.getId(), paymentId, 2500L, "INR"));
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+
+        long credited = entityManager.getEntityManager()
+                .createQuery("SELECT COUNT(o) FROM OutboxEvent o WHERE o.aggregateId = :id AND o.eventType = 'AccountCredited'", Long.class)
+                .setParameter("id", merchant.getId().toString())
+                .getSingleResult();
+        assertEquals(1L, credited);
     }
 }

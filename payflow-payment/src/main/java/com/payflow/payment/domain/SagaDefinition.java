@@ -24,16 +24,29 @@ public class SagaDefinition {
     }
 
     /**
-     * Creates the canonical default payment saga definition with 5 forward steps ordered 1 to 5.
+     * Creates the canonical default payment saga definition with 6 forward steps ordered 1 to 6.
+     *
+     * <p>The state machine has a single {@code CREDITING} state that spans both the destination credit
+     * and the ledger post, so only the {@code LEDGER} step, the last one in that state, fires
+     * {@link PaymentEvent#CREDIT}.
      */
     public static SagaDefinition defaultDefinition() {
         return new SagaDefinition(List.of(
                 new SagaStepDef(StepName.VALIDATE, 1, PaymentEvent.PASS_VALIDATION, null),
                 new SagaStepDef(StepName.HOLD, 2, PaymentEvent.HOLD_FUNDS, PaymentEvent.START_COMPENSATION),
                 new SagaStepDef(StepName.DEBIT, 3, PaymentEvent.DEBIT, PaymentEvent.START_COMPENSATION),
-                new SagaStepDef(StepName.CREDIT, 4, PaymentEvent.CREDIT, PaymentEvent.START_COMPENSATION),
-                new SagaStepDef(StepName.CONFIRM, 5, PaymentEvent.CONFIRM, null)
+                new SagaStepDef(StepName.CREDIT, 4, null, PaymentEvent.START_COMPENSATION),
+                new SagaStepDef(StepName.LEDGER, 5, PaymentEvent.CREDIT, PaymentEvent.START_COMPENSATION),
+                new SagaStepDef(StepName.CONFIRM, 6, PaymentEvent.CONFIRM, null)
         ));
+    }
+
+    /**
+     * Returns the order of the last forward step. Compensating from this order means every step
+     * before it is eligible to be undone.
+     */
+    public int lastStepOrder() {
+        return steps.stream().mapToInt(SagaStepDef::order).max().orElse(0);
     }
 
     /**
@@ -44,7 +57,7 @@ public class SagaDefinition {
     }
 
     /**
-     * Returns the compensating steps in reverse execution order (Credit -> Debit -> Hold),
+     * Returns the compensating steps in reverse execution order (Ledger -> Credit -> Debit -> Hold),
      * filtering out non-compensable steps (Validate, Confirm).
      */
     public List<SagaStepDef> compensationOrder() {

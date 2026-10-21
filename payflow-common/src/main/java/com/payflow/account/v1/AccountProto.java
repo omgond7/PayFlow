@@ -70,6 +70,26 @@ public final class AccountProto {
   static final 
     com.google.protobuf.GeneratedMessageV3.FieldAccessorTable
       internal_static_payflow_account_v1_ReverseDebitResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_payflow_account_v1_CreditAccountRequest_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessageV3.FieldAccessorTable
+      internal_static_payflow_account_v1_CreditAccountRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_payflow_account_v1_CreditAccountResponse_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessageV3.FieldAccessorTable
+      internal_static_payflow_account_v1_CreditAccountResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_payflow_account_v1_ReverseCreditRequest_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessageV3.FieldAccessorTable
+      internal_static_payflow_account_v1_ReverseCreditRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_payflow_account_v1_ReverseCreditResponse_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessageV3.FieldAccessorTable
+      internal_static_payflow_account_v1_ReverseCreditResponse_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -108,34 +128,46 @@ public final class AccountProto {
       "s\030\001 \001(\010\022\023\n\013new_balance\030\002 \001(\003\"=\n\023ReverseD" +
       "ebitRequest\022\022\n\naccount_id\030\001 \001(\t\022\022\n\npayme" +
       "nt_id\030\002 \001(\t\"<\n\024ReverseDebitResponse\022\017\n\007s" +
-      "uccess\030\001 \001(\010\022\023\n\013new_balance\030\002 \001(\003*\217\001\n\013Ac" +
-      "countType\022\034\n\030ACCOUNT_TYPE_UNSPECIFIED\020\000\022" +
-      "\025\n\021ACCOUNT_TYPE_USER\020\001\022\031\n\025ACCOUNT_TYPE_M" +
-      "ERCHANT\020\002\022\027\n\023ACCOUNT_TYPE_SYSTEM\020\003\022\027\n\023AC" +
-      "COUNT_TYPE_ESCROW\020\004*\203\001\n\rAccountStatus\022\036\n" +
-      "\032ACCOUNT_STATUS_UNSPECIFIED\020\000\022\031\n\025ACCOUNT" +
-      "_STATUS_ACTIVE\020\001\022\034\n\030ACCOUNT_STATUS_SUSPE" +
-      "NDED\020\002\022\031\n\025ACCOUNT_STATUS_CLOSED\020\003*\216\001\n\nHo" +
-      "ldStatus\022\033\n\027HOLD_STATUS_UNSPECIFIED\020\000\022\026\n" +
-      "\022HOLD_STATUS_ACTIVE\020\001\022\030\n\024HOLD_STATUS_CAP" +
-      "TURED\020\002\022\030\n\024HOLD_STATUS_RELEASED\020\003\022\027\n\023HOL" +
-      "D_STATUS_EXPIRED\020\0042\315\004\n\016AccountService\022^\n" +
-      "\rCreateAccount\022(.payflow.account.v1.Crea" +
-      "teAccountRequest\032#.payflow.account.v1.Ac" +
-      "countResponse\022X\n\nGetAccount\022%.payflow.ac" +
-      "count.v1.GetAccountRequest\032#.payflow.acc" +
-      "ount.v1.AccountResponse\022X\n\tHoldFunds\022$.p" +
-      "ayflow.account.v1.HoldFundsRequest\032%.pay" +
-      "flow.account.v1.HoldFundsResponse\022a\n\014Rel" +
-      "easeFunds\022\'.payflow.account.v1.ReleaseFu" +
-      "ndsRequest\032(.payflow.account.v1.ReleaseF" +
-      "undsResponse\022a\n\014DebitAccount\022\'.payflow.a" +
-      "ccount.v1.DebitAccountRequest\032(.payflow." +
-      "account.v1.DebitAccountResponse\022a\n\014Rever" +
-      "seDebit\022\'.payflow.account.v1.ReverseDebi" +
-      "tRequest\032(.payflow.account.v1.ReverseDeb" +
-      "itResponseB(\n\026com.payflow.account.v1B\014Ac" +
-      "countProtoP\001b\006proto3"
+      "uccess\030\001 \001(\010\022\023\n\013new_balance\030\002 \001(\003\"`\n\024Cre" +
+      "ditAccountRequest\022\022\n\naccount_id\030\001 \001(\t\022\022\n" +
+      "\npayment_id\030\002 \001(\t\022\016\n\006amount\030\003 \001(\003\022\020\n\010cur" +
+      "rency\030\004 \001(\t\"=\n\025CreditAccountResponse\022\017\n\007" +
+      "success\030\001 \001(\010\022\023\n\013new_balance\030\002 \001(\003\">\n\024Re" +
+      "verseCreditRequest\022\022\n\naccount_id\030\001 \001(\t\022\022" +
+      "\n\npayment_id\030\002 \001(\t\"=\n\025ReverseCreditRespo" +
+      "nse\022\017\n\007success\030\001 \001(\010\022\023\n\013new_balance\030\002 \001(" +
+      "\003*\217\001\n\013AccountType\022\034\n\030ACCOUNT_TYPE_UNSPEC" +
+      "IFIED\020\000\022\025\n\021ACCOUNT_TYPE_USER\020\001\022\031\n\025ACCOUN" +
+      "T_TYPE_MERCHANT\020\002\022\027\n\023ACCOUNT_TYPE_SYSTEM" +
+      "\020\003\022\027\n\023ACCOUNT_TYPE_ESCROW\020\004*\203\001\n\rAccountS" +
+      "tatus\022\036\n\032ACCOUNT_STATUS_UNSPECIFIED\020\000\022\031\n" +
+      "\025ACCOUNT_STATUS_ACTIVE\020\001\022\034\n\030ACCOUNT_STAT" +
+      "US_SUSPENDED\020\002\022\031\n\025ACCOUNT_STATUS_CLOSED\020" +
+      "\003*\216\001\n\nHoldStatus\022\033\n\027HOLD_STATUS_UNSPECIF" +
+      "IED\020\000\022\026\n\022HOLD_STATUS_ACTIVE\020\001\022\030\n\024HOLD_ST" +
+      "ATUS_CAPTURED\020\002\022\030\n\024HOLD_STATUS_RELEASED\020" +
+      "\003\022\027\n\023HOLD_STATUS_EXPIRED\020\0042\231\006\n\016AccountSe" +
+      "rvice\022^\n\rCreateAccount\022(.payflow.account" +
+      ".v1.CreateAccountRequest\032#.payflow.accou" +
+      "nt.v1.AccountResponse\022X\n\nGetAccount\022%.pa" +
+      "yflow.account.v1.GetAccountRequest\032#.pay" +
+      "flow.account.v1.AccountResponse\022X\n\tHoldF" +
+      "unds\022$.payflow.account.v1.HoldFundsReque" +
+      "st\032%.payflow.account.v1.HoldFundsRespons" +
+      "e\022a\n\014ReleaseFunds\022\'.payflow.account.v1.R" +
+      "eleaseFundsRequest\032(.payflow.account.v1." +
+      "ReleaseFundsResponse\022a\n\014DebitAccount\022\'.p" +
+      "ayflow.account.v1.DebitAccountRequest\032(." +
+      "payflow.account.v1.DebitAccountResponse\022" +
+      "a\n\014ReverseDebit\022\'.payflow.account.v1.Rev" +
+      "erseDebitRequest\032(.payflow.account.v1.Re" +
+      "verseDebitResponse\022d\n\rCreditAccount\022(.pa" +
+      "yflow.account.v1.CreditAccountRequest\032)." +
+      "payflow.account.v1.CreditAccountResponse" +
+      "\022d\n\rReverseCredit\022(.payflow.account.v1.R" +
+      "everseCreditRequest\032).payflow.account.v1" +
+      ".ReverseCreditResponseB(\n\026com.payflow.ac" +
+      "count.v1B\014AccountProtoP\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -206,6 +238,30 @@ public final class AccountProto {
     internal_static_payflow_account_v1_ReverseDebitResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_payflow_account_v1_ReverseDebitResponse_descriptor,
+        new java.lang.String[] { "Success", "NewBalance", });
+    internal_static_payflow_account_v1_CreditAccountRequest_descriptor =
+      getDescriptor().getMessageTypes().get(11);
+    internal_static_payflow_account_v1_CreditAccountRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
+        internal_static_payflow_account_v1_CreditAccountRequest_descriptor,
+        new java.lang.String[] { "AccountId", "PaymentId", "Amount", "Currency", });
+    internal_static_payflow_account_v1_CreditAccountResponse_descriptor =
+      getDescriptor().getMessageTypes().get(12);
+    internal_static_payflow_account_v1_CreditAccountResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
+        internal_static_payflow_account_v1_CreditAccountResponse_descriptor,
+        new java.lang.String[] { "Success", "NewBalance", });
+    internal_static_payflow_account_v1_ReverseCreditRequest_descriptor =
+      getDescriptor().getMessageTypes().get(13);
+    internal_static_payflow_account_v1_ReverseCreditRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
+        internal_static_payflow_account_v1_ReverseCreditRequest_descriptor,
+        new java.lang.String[] { "AccountId", "PaymentId", });
+    internal_static_payflow_account_v1_ReverseCreditResponse_descriptor =
+      getDescriptor().getMessageTypes().get(14);
+    internal_static_payflow_account_v1_ReverseCreditResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
+        internal_static_payflow_account_v1_ReverseCreditResponse_descriptor,
         new java.lang.String[] { "Success", "NewBalance", });
   }
 

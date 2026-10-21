@@ -2,6 +2,7 @@ package com.payflow.payment.usecase;
 
 import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
+import com.payflow.account.adapter.out.persistence.JpaPaymentCreditRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.usecase.AccountService;
@@ -83,6 +84,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         JpaSagaStepRepository.class,
         JpaAccountRepository.class,
         JpaHoldRepository.class,
+        JpaPaymentCreditRepository.class,
         JpaLedgerRepository.class,
         OutboxWriter.class,
         AccountService.class,
@@ -141,6 +143,16 @@ public class PaymentConcurrencyAndChaosE2ETest {
 
         AccountServicePort accountServicePort = new AccountServicePort() {
             @Override
+            public void creditAccount(UUID accountId, UUID paymentId, long amount, String currency) {
+                accountService.creditAccount(accountId, paymentId, amount, currency);
+            }
+
+            @Override
+            public void reverseCredit(UUID accountId, UUID paymentId) {
+                accountService.reverseCredit(accountId, paymentId);
+            }
+
+            @Override
             public void holdFunds(UUID accountId, UUID paymentId, long amount, String currency) {
                 accountService.holdFunds(accountId, paymentId, amount, currency);
             }
@@ -166,7 +178,6 @@ public class PaymentConcurrencyAndChaosE2ETest {
             public void postTransaction(UUID paymentId, UUID sourceAccountId, UUID destAccountId,
                                         long amount, String currency, String idempotencyKey) {
                 ledgerService.postTransaction(paymentId, sourceAccountId, destAccountId, amount, currency, idempotencyKey, "Saga transfer");
-                accountService.creditAccount(destAccountId, paymentId, amount, currency);
             }
 
             @Override
@@ -296,6 +307,16 @@ public class PaymentConcurrencyAndChaosE2ETest {
         long paymentAmount = 300000L; // 3,000 INR
 
         AccountServicePort accountServicePort = new AccountServicePort() {
+            @Override
+            public void creditAccount(UUID accountId, UUID paymentId, long amount, String currency) {
+                accountService.creditAccount(accountId, paymentId, amount, currency);
+            }
+
+            @Override
+            public void reverseCredit(UUID accountId, UUID paymentId) {
+                accountService.reverseCredit(accountId, paymentId);
+            }
+
             @Override
             public void holdFunds(UUID accountId, UUID paymentId, long amount, String currency) {
                 accountService.holdFunds(accountId, paymentId, amount, currency);

@@ -1,6 +1,7 @@
 package com.payflow.payment.usecase;
 
 import com.payflow.payment.domain.Payment;
+import com.payflow.payment.domain.SagaDefinition;
 import com.payflow.payment.domain.PaymentStatus;
 import com.payflow.payment.port.PaymentRepository;
 import io.micrometer.core.instrument.Counter;
@@ -110,7 +111,7 @@ public class SagaRecoveryService {
 
                 if (IN_FLIGHT_COMPENSATION_STATUSES.contains(payment.getStatus())) {
                     log.info("Resuming compensation for stalled payment {} (status: {})", payment.getId(), payment.getStatus());
-                    sagaOrchestrator.compensate(payment, 5);
+                    sagaOrchestrator.compensate(payment, SagaDefinition.defaultDefinition().lastStepOrder());
                 } else if (IN_FLIGHT_FORWARD_STATUSES.contains(payment.getStatus())) {
                     log.info("Resuming forward execution for stalled payment {} (status: {})", payment.getId(), payment.getStatus());
                     sagaOrchestrator.executePayment(payment);

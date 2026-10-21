@@ -4,6 +4,7 @@ import com.payflow.common.error.PayFlowException;
 import com.payflow.payment.domain.Payment;
 import com.payflow.payment.domain.PaymentEvent;
 import com.payflow.payment.domain.PaymentStateMachineFactory;
+import com.payflow.payment.domain.SagaDefinition;
 import com.payflow.payment.domain.SagaStep;
 import com.payflow.payment.domain.StepName;
 import com.payflow.payment.domain.StepStatus;
@@ -19,12 +20,17 @@ import org.slf4j.LoggerFactory;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -37,7 +43,7 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * Core saga orchestrator coordinating distributed payment transactions across services.
- * Enforces a 5-step forward execution lifecycle, 30-second timeouts per step and compensation action,
+ * Enforces a 6-step forward execution lifecycle (validate, hold, debit, credit, ledger, confirm), 30-second timeouts per step and compensation action,
  * exponential backoff compensation retries, DLQ outbox events on permanent failures,
  * state machine transition management, and telemetry.
  */
@@ -49,6 +55,9 @@ public class SagaOrchestrator {
     private static final long STEP_TIMEOUT_SECONDS = 30L;
     private static final int MAX_COMPENSATION_RETRIES = 3;
     private static final long INITIAL_COMPENSATION_BACKOFF_MS = 100L;
+    private static final Set<StepName> COMPENSABLE_STEPS = EnumSet.of(StepName.LEDGER, StepName.CREDIT, StepName.DEBIT, StepName.HOLD);
+    private static final String EVENT_PAYMENT_COMPLETED = "payment.completed";
+    private static final String EVENT_PAYMENT_COMPENSATED = "payment.compensated";
 
     private final PaymentRepository paymentRepository;
     private final SagaStepRepository sagaStepRepository;
@@ -57,6 +66,7 @@ public class SagaOrchestrator {
     private final PaymentStateMachineFactory stateMachineFactory;
     private final MeterRegistry meterRegistry;
     private final OutboxWriter outboxWriter;
+    private final TransactionTemplate transactionTemplate;
     private final ExecutorService sagaExecutor;
 
     public SagaOrchestrator(
@@ -66,7 +76,18 @@ public class SagaOrchestrator {
             LedgerServicePort ledgerServicePort,
             PaymentStateMachineFactory stateMachineFactory,
             MeterRegistry meterRegistry) {
-        this(paymentRepository, sagaStepRepository, accountServicePort, ledgerServicePort, stateMachineFactory, meterRegistry, null);
+        this(paymentRepository, sagaStepRepository, accountServicePort, ledgerServicePort, stateMachineFactory, meterRegistry, null, null);
+    }
+
+    public SagaOrchestrator(
+            PaymentRepository paymentRepository,
+            SagaStepRepository sagaStepRepository,
+            AccountServicePort accountServicePort,
+            LedgerServicePort ledgerServicePort,
+            PaymentStateMachineFactory stateMachineFactory,
+            MeterRegistry meterRegistry,
+            OutboxWriter outboxWriter) {
+        this(paymentRepository, sagaStepRepository, accountServicePort, ledgerServicePort, stateMachineFactory, meterRegistry, outboxWriter, null);
     }
 
     @Autowired
@@ -77,7 +98,8 @@ public class SagaOrchestrator {
             LedgerServicePort ledgerServicePort,
             PaymentStateMachineFactory stateMachineFactory,
             @Autowired(required = false) MeterRegistry meterRegistry,
-            @Autowired(required = false) OutboxWriter outboxWriter) {
+            @Autowired(required = false) OutboxWriter outboxWriter,
+            @Autowired(required = false) PlatformTransactionManager transactionManager) {
         this.paymentRepository = Objects.requireNonNull(paymentRepository, "paymentRepository must not be null");
         this.sagaStepRepository = Objects.requireNonNull(sagaStepRepository, "sagaStepRepository must not be null");
         this.accountServicePort = Objects.requireNonNull(accountServicePort, "accountServicePort must not be null");
@@ -85,12 +107,13 @@ public class SagaOrchestrator {
         this.stateMachineFactory = Objects.requireNonNull(stateMachineFactory, "stateMachineFactory must not be null");
         this.meterRegistry = meterRegistry;
         this.outboxWriter = outboxWriter;
+        this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.sagaExecutor = Executors.newVirtualThreadPerTaskExecutor();
     }
 
 
     /**
-     * Executes the 5 forward saga steps for a payment in strict sequence.
+     * Executes the 6 forward saga steps for a payment in strict sequence.
      * If any step fails or times out, triggers reverse compensation.
      * Skips already completed steps if recovering from partial execution.
      *
@@ -141,7 +164,7 @@ public class SagaOrchestrator {
     }
 
     /**
-     * Executes compensating actions for completed steps in reverse order (Credit -> Debit -> Hold).
+     * Executes compensating actions for completed steps in reverse order (Ledger -> Credit -> Debit -> Hold).
      *
      * @param payment          the Payment domain entity
      * @param failedStepOrder  the order of the step that failed
@@ -161,7 +184,7 @@ public class SagaOrchestrator {
         List<SagaStep> allSteps = sagaStepRepository.findByPaymentId(payment.getId());
         List<SagaStep> compensableSteps = allSteps.stream()
                 .filter(s -> s.getStatus() == StepStatus.COMPLETED && s.getStepOrder() < failedStepOrder)
-                .filter(s -> s.getStepName() == StepName.CREDIT || s.getStepName() == StepName.DEBIT || s.getStepName() == StepName.HOLD)
+                .filter(s -> COMPENSABLE_STEPS.contains(s.getStepName()))
                 .sorted(Comparator.comparingInt(SagaStep::getStepOrder).reversed())
                 .toList();
 
@@ -226,8 +249,7 @@ public class SagaOrchestrator {
 
         payment.sendEvent(PaymentEvent.COMPENSATED);
         payment.setCompletedAt(Instant.now());
-        Payment savedPayment = paymentRepository.save(payment);
-        if (savedPayment != null) payment.setVersion(savedPayment.getVersion());
+        Payment savedPayment = saveTerminalPayment(payment, EVENT_PAYMENT_COMPENSATED);
 
         log.warn("Payment {} compensation workflow finished with status {}", savedPayment.getId(), savedPayment.getStatus());
         return savedPayment;
@@ -307,6 +329,20 @@ public class SagaOrchestrator {
             }
             case CREDIT -> {
                 runWithTimeout(() -> {
+                    accountServicePort.creditAccount(
+                            payment.getDestAccountId(),
+                            payment.getId(),
+                            payment.getAmount(),
+                            payment.getCurrency()
+                    );
+                    return null;
+                });
+                // No state machine event: the payment stays in CREDITING until the ledger post succeeds.
+                step.complete();
+                saveStep(step);
+            }
+            case LEDGER -> {
+                runWithTimeout(() -> {
                     ledgerServicePort.postTransaction(
                             payment.getId(),
                             payment.getSourceAccountId(),
@@ -328,10 +364,52 @@ public class SagaOrchestrator {
                 step.complete();
                 saveStep(step);
                 payment.setCompletedAt(Instant.now());
-                Payment saved = paymentRepository.save(payment);
-                if (saved != null) payment.setVersion(saved.getVersion());
+                saveTerminalPayment(payment, EVENT_PAYMENT_COMPLETED);
             }
         }
+    }
+
+    /**
+     * Persists the payment's terminal state and its {@code payment.completed} / {@code payment.compensated}
+     * outbox event in one transaction, so the event exists if and only if the status change committed.
+     */
+    private Payment saveTerminalPayment(Payment payment, String eventType) {
+        Payment[] saved = new Payment[1];
+        inTransaction(() -> {
+            saved[0] = paymentRepository.save(payment);
+            publishPaymentEvent(payment, eventType);
+        });
+        // The version is only bumped when the transaction flushes, so read it after the commit
+        if (saved[0] != null) payment.setVersion(saved[0].getVersion());
+        return saved[0] != null ? saved[0] : payment;
+    }
+
+    private void inTransaction(Runnable work) {
+        if (transactionTemplate != null) {
+            transactionTemplate.executeWithoutResult(status -> work.run());
+        } else {
+            work.run();
+        }
+    }
+
+    private void publishPaymentEvent(Payment payment, String eventType) {
+        if (outboxWriter == null) {
+            return;
+        }
+        Map<String, Object> eventPayload = new LinkedHashMap<>();
+        eventPayload.put("eventType", eventType);
+        eventPayload.put("paymentId", payment.getId().toString());
+        eventPayload.put("idempotencyKey", payment.getIdempotencyKey());
+        eventPayload.put("sourceAccountId", payment.getSourceAccountId().toString());
+        eventPayload.put("destAccountId", payment.getDestAccountId().toString());
+        eventPayload.put("amount", payment.getAmount());
+        eventPayload.put("currency", payment.getCurrency());
+        eventPayload.put("status", payment.getStatus().name());
+        if (payment.getErrorMessage() != null && !payment.getErrorMessage().isBlank()) {
+            eventPayload.put("errorMessage", payment.getErrorMessage());
+        }
+        eventPayload.put("occurredAt", Instant.now().toString());
+        outboxWriter.insertEvent("payment", payment.getId().toString(), eventType, eventPayload);
     }
 
     private void saveStep(SagaStep step) {
@@ -345,7 +423,8 @@ public class SagaOrchestrator {
     private void executeCompensationActionWithTimeout(Payment payment, SagaStep step) throws Exception {
         runWithTimeout(() -> {
             switch (step.getStepName()) {
-                case CREDIT -> ledgerServicePort.reverseTransaction(payment.getId(), payment.getIdempotencyKey());
+                case LEDGER -> ledgerServicePort.reverseTransaction(payment.getId(), payment.getIdempotencyKey());
+                case CREDIT -> accountServicePort.reverseCredit(payment.getDestAccountId(), payment.getId());
                 case DEBIT -> accountServicePort.reverseDebit(payment.getSourceAccountId(), payment.getId());
                 case HOLD -> accountServicePort.releaseFunds(payment.getSourceAccountId(), payment.getId());
                 default -> {}
@@ -407,13 +486,9 @@ public class SagaOrchestrator {
             return sorted;
         }
 
-        List<SagaStep> newSteps = List.of(
-                new SagaStep(payment.getId(), StepName.VALIDATE, 1),
-                new SagaStep(payment.getId(), StepName.HOLD, 2),
-                new SagaStep(payment.getId(), StepName.DEBIT, 3),
-                new SagaStep(payment.getId(), StepName.CREDIT, 4),
-                new SagaStep(payment.getId(), StepName.CONFIRM, 5)
-        );
+        List<SagaStep> newSteps = SagaDefinition.defaultDefinition().getSteps().stream()
+                .map(def -> new SagaStep(payment.getId(), def.name(), def.order()))
+                .toList();
         sagaStepRepository.createSteps(payment.getId(), newSteps);
         List<SagaStep> loaded = sagaStepRepository.findByPaymentId(payment.getId());
         if (loaded == null || loaded.isEmpty()) {

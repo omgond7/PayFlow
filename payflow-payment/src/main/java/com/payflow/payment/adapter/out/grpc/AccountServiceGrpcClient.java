@@ -1,9 +1,11 @@
 package com.payflow.payment.adapter.out.grpc;
 
 import com.payflow.account.v1.AccountServiceGrpc;
+import com.payflow.account.v1.CreditAccountRequest;
 import com.payflow.account.v1.DebitAccountRequest;
 import com.payflow.account.v1.HoldFundsRequest;
 import com.payflow.account.v1.ReleaseFundsRequest;
+import com.payflow.account.v1.ReverseCreditRequest;
 import com.payflow.account.v1.ReverseDebitRequest;
 import com.payflow.payment.port.AccountServicePort;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -88,5 +90,30 @@ public class AccountServiceGrpcClient implements AccountServicePort {
                 .build();
         accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).reverseDebit(request);
     }
-}
 
+    @Override
+    @CircuitBreaker(name = "accountService")
+    @Retry(name = "accountService")
+    public void creditAccount(UUID accountId, UUID paymentId, long amount, String currency) {
+        log.info("Calling AccountService.CreditAccount for payment {} on account {}", paymentId, accountId);
+        CreditAccountRequest request = CreditAccountRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId(paymentId.toString())
+                .setAmount(amount)
+                .setCurrency(currency)
+                .build();
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).creditAccount(request);
+    }
+
+    @Override
+    @CircuitBreaker(name = "accountService")
+    @Retry(name = "accountService")
+    public void reverseCredit(UUID accountId, UUID paymentId) {
+        log.info("Calling AccountService.ReverseCredit for payment {} on account {}", paymentId, accountId);
+        ReverseCreditRequest request = ReverseCreditRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId(paymentId.toString())
+                .build();
+        accountStub.withDeadlineAfter(GRPC_DEADLINE_SECONDS, TimeUnit.SECONDS).reverseCredit(request);
+    }
+}

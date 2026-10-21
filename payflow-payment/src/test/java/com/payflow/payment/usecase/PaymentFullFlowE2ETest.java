@@ -2,6 +2,7 @@ package com.payflow.payment.usecase;
 
 import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
+import com.payflow.account.adapter.out.persistence.JpaPaymentCreditRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.port.HoldRepository;
@@ -78,6 +79,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         JpaSagaStepRepository.class,
         JpaAccountRepository.class,
         JpaHoldRepository.class,
+        JpaPaymentCreditRepository.class,
         JpaLedgerRepository.class,
         OutboxWriter.class,
         AccountService.class,
@@ -133,6 +135,16 @@ public class PaymentFullFlowE2ETest {
     void setUp() {
         AccountServicePort accountServicePort = new AccountServicePort() {
             @Override
+            public void creditAccount(UUID accountId, UUID paymentId, long amount, String currency) {
+                accountService.creditAccount(accountId, paymentId, amount, currency);
+            }
+
+            @Override
+            public void reverseCredit(UUID accountId, UUID paymentId) {
+                accountService.reverseCredit(accountId, paymentId);
+            }
+
+            @Override
             public void holdFunds(UUID accountId, UUID paymentId, long amount, String currency) {
                 accountService.holdFunds(accountId, paymentId, amount, currency);
             }
@@ -158,7 +170,6 @@ public class PaymentFullFlowE2ETest {
             public void postTransaction(UUID paymentId, UUID sourceAccountId, UUID destAccountId,
                                         long amount, String currency, String idempotencyKey) {
                 ledgerService.postTransaction(paymentId, sourceAccountId, destAccountId, amount, currency, idempotencyKey, "Saga transfer");
-                accountService.creditAccount(destAccountId, paymentId, amount, currency);
             }
 
             @Override
@@ -173,7 +184,9 @@ public class PaymentFullFlowE2ETest {
                 accountServicePort,
                 ledgerServicePort,
                 stateMachineFactory,
-                new SimpleMeterRegistry()
+                new SimpleMeterRegistry(),
+                outboxWriter,
+                transactionManager
         );
     }
 
@@ -227,13 +240,33 @@ public class PaymentFullFlowE2ETest {
         assertEquals(PaymentStatus.COMPLETED, completedPayment.getStatus());
         assertNotNull(completedPayment.getCompletedAt());
 
-        // 2. Verify all 5 Saga Steps are COMPLETED
+        // 2. Verify all 6 Saga Steps (validate, hold, debit, credit, ledger, confirm) are COMPLETED
         List<SagaStep> sagaSteps = sagaStepRepository.findByPaymentId(payment.getId());
-        assertEquals(5, sagaSteps.size());
+        assertEquals(6, sagaSteps.size());
         for (SagaStep step : sagaSteps) {
             assertEquals(StepStatus.COMPLETED, step.getStatus(), "Step " + step.getStepName() + " must be COMPLETED");
             assertNotNull(step.getCompletedAt());
         }
+
+        // 2b. The terminal state and its payment.completed event were committed together
+        Integer completedEvents = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'payment.completed'",
+                Integer.class,
+                payment.getId().toString()
+        );
+        assertEquals(1, completedEvents, "Exactly one payment.completed outbox event must be written");
+        String completedPayload = jdbcTemplate.queryForObject(
+                "SELECT payload FROM outbox_events WHERE aggregate_id = ? AND event_type = 'payment.completed'",
+                String.class,
+                payment.getId().toString()
+        );
+        assertTrue(completedPayload.contains("COMPLETED"), "Event payload must carry the terminal status");
+        Integer compensatedEvents = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'payment.compensated'",
+                Integer.class,
+                payment.getId().toString()
+        );
+        assertEquals(0, compensatedEvents);
 
         // 3. Verify Balances in Account Service
         AccountWithBalance updatedAlice = accountService.getAccount(aliceAccountId);

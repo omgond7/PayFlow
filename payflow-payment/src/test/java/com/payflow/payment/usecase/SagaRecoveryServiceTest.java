@@ -92,8 +92,8 @@ public class SagaRecoveryServiceTest {
         int recovered = recoveryService.recoverStuckPayments(Duration.ofSeconds(60));
 
         assertEquals(2, recovered);
-        verify(sagaOrchestrator).compensate(p1, 5);
-        verify(sagaOrchestrator).compensate(p2, 5);
+        verify(sagaOrchestrator).compensate(p1, 6);
+        verify(sagaOrchestrator).compensate(p2, 6);
         verify(sagaOrchestrator, never()).executePayment(any());
     }
 

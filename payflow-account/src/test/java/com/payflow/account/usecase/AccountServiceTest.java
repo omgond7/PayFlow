@@ -4,9 +4,12 @@ import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountStatus;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.domain.Hold;
+import com.payflow.account.domain.CreditStatus;
 import com.payflow.account.domain.HoldStatus;
+import com.payflow.account.domain.PaymentCredit;
 import com.payflow.account.port.AccountRepository;
 import com.payflow.account.port.HoldRepository;
+import com.payflow.account.port.PaymentCreditRepository;
 import com.payflow.common.error.ErrorCode;
 import com.payflow.common.error.PayFlowException;
 import com.payflow.common.outbox.OutboxWriter;
@@ -45,6 +48,9 @@ public class AccountServiceTest {
     @Mock
     private OutboxWriter outboxWriter;
 
+    @Mock
+    private PaymentCreditRepository paymentCreditRepository;
+
     private AccountService accountService;
 
     private UUID accountId;
@@ -53,7 +59,7 @@ public class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        accountService = new AccountService(accountRepository, holdRepository, outboxWriter);
+        accountService = new AccountService(accountRepository, holdRepository, outboxWriter, paymentCreditRepository);
         accountId = UUID.randomUUID();
         ownerId = UUID.randomUUID();
         paymentId = UUID.randomUUID();
@@ -324,17 +330,134 @@ public class AccountServiceTest {
     }
 
     @Test
-    @DisplayName("creditAccount: credits destination account and emits AccountCredited outbox event")
+    @DisplayName("creditAccount: credits destination account, records the credit and emits AccountCredited")
     void testCreditAccount_Success() {
         Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 5000);
 
         when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.empty());
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Account updated = accountService.creditAccount(accountId, paymentId, 2500L, "INR");
 
         assertEquals(7500L, updated.getBalance());
         verify(accountRepository).save(account);
+        verify(paymentCreditRepository).save(any(PaymentCredit.class));
         verify(outboxWriter).insertEvent(eq("account"), eq(accountId.toString()), eq("AccountCredited"), any());
+    }
+
+    @Test
+    @DisplayName("creditAccount: a repeat for an already applied credit does not credit twice")
+    void testCreditAccount_IdempotentWhenAlreadyApplied() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7500);
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId))
+                .thenReturn(Optional.of(new PaymentCredit(paymentId, accountId, 2500L)));
+
+        Account result = accountService.creditAccount(accountId, paymentId, 2500L, "INR");
+
+        assertEquals(7500L, result.getBalance());
+        verify(accountRepository, never()).save(any(Account.class));
+        verify(paymentCreditRepository, never()).save(any(PaymentCredit.class));
+        verify(outboxWriter, never()).insertEvent(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("creditAccount: rejects re-applying a credit that was already reversed")
+    void testCreditAccount_RejectsReapplyAfterReversal() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 5000);
+        PaymentCredit reversed = new PaymentCredit(paymentId, accountId, 2500L);
+        reversed.reverse();
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.of(reversed));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.creditAccount(accountId, paymentId, 2500L, "INR"));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+        assertEquals(5000L, account.getBalance());
+    }
+
+    @Test
+    @DisplayName("creditAccount: rejects a different amount for a payment that already credited")
+    void testCreditAccount_RejectsMismatchedRepeat() {
+        Account account = new Account(accountId, ownerId, AccountType.USER, "INR", 7500);
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId))
+                .thenReturn(Optional.of(new PaymentCredit(paymentId, accountId, 2500L)));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.creditAccount(accountId, paymentId, 9999L, "INR"));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("reverseCredit: takes back an applied credit and marks it REVERSED")
+    void testReverseCredit_Success() {
+        Account account = new Account(accountId, ownerId, AccountType.MERCHANT, "INR", 7500);
+        PaymentCredit credit = new PaymentCredit(paymentId, accountId, 2500L);
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.of(credit));
+        when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Account result = accountService.reverseCredit(accountId, paymentId);
+
+        assertEquals(5000L, result.getBalance());
+        assertEquals(CreditStatus.REVERSED, credit.getStatus());
+        verify(paymentCreditRepository).save(credit);
+        verify(outboxWriter).insertEvent(eq("account"), eq(accountId.toString()), eq("CreditReversed"), any());
+    }
+
+    @Test
+    @DisplayName("reverseCredit: no-op when the payment never credited the account")
+    void testReverseCredit_NoOpWhenNeverCredited() {
+        Account account = new Account(accountId, ownerId, AccountType.MERCHANT, "INR", 5000);
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.empty());
+
+        Account result = accountService.reverseCredit(accountId, paymentId);
+
+        assertEquals(5000L, result.getBalance());
+        verify(accountRepository, never()).save(any(Account.class));
+        verify(outboxWriter, never()).insertEvent(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("reverseCredit: no-op when the credit is already reversed")
+    void testReverseCredit_NoOpWhenAlreadyReversed() {
+        Account account = new Account(accountId, ownerId, AccountType.MERCHANT, "INR", 5000);
+        PaymentCredit reversed = new PaymentCredit(paymentId, accountId, 2500L);
+        reversed.reverse();
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.of(reversed));
+
+        Account result = accountService.reverseCredit(accountId, paymentId);
+
+        assertEquals(5000L, result.getBalance());
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
+    @DisplayName("reverseCredit: refuses to drive the balance negative when the funds were already spent")
+    void testReverseCredit_InsufficientFunds() {
+        Account account = new Account(accountId, ownerId, AccountType.MERCHANT, "INR", 1000);
+        PaymentCredit credit = new PaymentCredit(paymentId, accountId, 2500L);
+
+        when(accountRepository.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(paymentCreditRepository.findByPaymentId(paymentId)).thenReturn(Optional.of(credit));
+
+        PayFlowException ex = assertThrows(PayFlowException.class,
+                () -> accountService.reverseCredit(accountId, paymentId));
+
+        assertEquals(ErrorCode.INSUFFICIENT_FUNDS, ex.getCode());
+        assertEquals(1000L, account.getBalance());
+        assertEquals(CreditStatus.APPLIED, credit.getStatus());
     }
 }

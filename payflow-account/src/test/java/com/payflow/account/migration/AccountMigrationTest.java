@@ -79,4 +79,17 @@ public class AccountMigrationTest {
         assertTrue(sql.contains("payload        JSONB NOT NULL"), "V3 must have JSONB payload column");
         assertTrue(sql.contains("idx_outbox_unpublished"), "V3 must create index on unpublished outbox events");
     }
+
+    @Test
+    void testV4MigrationScriptCreatesPaymentCreditsTable() throws IOException {
+        ClassPathResource resource = new ClassPathResource("db/migration/account/V4__create_payment_credits.sql");
+        assertTrue(resource.exists(), "V4__create_payment_credits.sql must exist in db/migration/account/");
+
+        String sql = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS payment_credits"), "V4 must create payment_credits table");
+        assertTrue(sql.contains("payment_id UUID PRIMARY KEY"), "payment_id must be the primary key so a payment credits at most once");
+        assertTrue(sql.contains("CHECK (amount > 0)"), "V4 must reject non-positive credit amounts");
+        assertTrue(sql.contains("'APPLIED', 'REVERSED'"), "V4 must define the credit_status enum");
+    }
 }

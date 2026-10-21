@@ -2,6 +2,7 @@ package com.payflow.payment.usecase;
 
 import com.payflow.account.adapter.out.persistence.JpaAccountRepository;
 import com.payflow.account.adapter.out.persistence.JpaHoldRepository;
+import com.payflow.account.adapter.out.persistence.JpaPaymentCreditRepository;
 import com.payflow.account.domain.Account;
 import com.payflow.account.domain.AccountType;
 import com.payflow.account.port.HoldRepository;
@@ -76,6 +77,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         JpaSagaStepRepository.class,
         JpaAccountRepository.class,
         JpaHoldRepository.class,
+        JpaPaymentCreditRepository.class,
         JpaLedgerRepository.class,
         OutboxWriter.class,
         AccountService.class,
@@ -114,6 +116,15 @@ public class PaymentCompensationE2ETest {
     private PaymentService paymentService;
 
     @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private OutboxWriter outboxWriter;
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Autowired
     private PaymentStateMachineFactory stateMachineFactory;
 
     private SagaOrchestrator sagaOrchestrator;
@@ -126,6 +137,16 @@ public class PaymentCompensationE2ETest {
         simulateAccountDebitFailure = new AtomicBoolean(false);
 
         AccountServicePort accountServicePort = new AccountServicePort() {
+            @Override
+            public void creditAccount(UUID accountId, UUID paymentId, long amount, String currency) {
+                accountService.creditAccount(accountId, paymentId, amount, currency);
+            }
+
+            @Override
+            public void reverseCredit(UUID accountId, UUID paymentId) {
+                accountService.reverseCredit(accountId, paymentId);
+            }
+
             @Override
             public void holdFunds(UUID accountId, UUID paymentId, long amount, String currency) {
                 accountService.holdFunds(accountId, paymentId, amount, currency);
@@ -158,7 +179,6 @@ public class PaymentCompensationE2ETest {
                     throw new RuntimeException("Simulated ledger service 503 Service Unavailable");
                 }
                 ledgerService.postTransaction(paymentId, sourceAccountId, destAccountId, amount, currency, idempotencyKey, "Transfer");
-                accountService.creditAccount(destAccountId, paymentId, amount, currency);
             }
 
             @Override
@@ -173,7 +193,9 @@ public class PaymentCompensationE2ETest {
                 accountServicePort,
                 ledgerServicePort,
                 stateMachineFactory,
-                new SimpleMeterRegistry()
+                new SimpleMeterRegistry(),
+                outboxWriter,
+                transactionManager
         );
     }
 
@@ -227,7 +249,7 @@ public class PaymentCompensationE2ETest {
         assertEquals(1000L, aliceAfter.availableBalance(), "Alice's available balance must remain 1000 INR");
         assertEquals(0L, aliceAfter.activeHolds(), "No active holds should remain on Alice's account");
 
-        assertEquals(2000L, bobAfter.account().getBalance(), "Bob's balance must remain 2000 INR");
+        assertEquals(2000L, bobAfter.account().getBalance(), "Bob was credited then debited back, so his balance must be 2000 INR");
         assertEquals(2000L, bobAfter.availableBalance(), "Bob's available balance must remain 2000 INR");
 
         // 4. Verify Zero Ledger Entries Written
@@ -267,15 +289,25 @@ public class PaymentCompensationE2ETest {
         assertEquals(PaymentStatus.COMPENSATED, finalPayment.getStatus());
         assertTrue(finalPayment.getErrorMessage().contains("Simulated ledger service 503"));
 
-        // 2. Verify Step States: VALIDATE=COMPLETED, HOLD=COMPENSATED, DEBIT=COMPENSATED, CREDIT=FAILED
+        // 2. Verify Step States: VALIDATE=COMPLETED, HOLD/DEBIT/CREDIT=COMPENSATED, LEDGER=FAILED
         List<SagaStep> steps = sagaStepRepository.findByPaymentId(payment.getId());
         SagaStep debitStep = steps.stream().filter(s -> s.getStepName() == StepName.DEBIT).findFirst().orElseThrow();
         SagaStep holdStep = steps.stream().filter(s -> s.getStepName() == StepName.HOLD).findFirst().orElseThrow();
         SagaStep creditStep = steps.stream().filter(s -> s.getStepName() == StepName.CREDIT).findFirst().orElseThrow();
+        SagaStep ledgerStep = steps.stream().filter(s -> s.getStepName() == StepName.LEDGER).findFirst().orElseThrow();
 
-        assertEquals(StepStatus.FAILED, creditStep.getStatus(), "CREDIT step must be FAILED");
+        assertEquals(StepStatus.FAILED, ledgerStep.getStatus(), "LEDGER step must be FAILED");
+        assertEquals(StepStatus.COMPENSATED, creditStep.getStatus(), "CREDIT step must be COMPENSATED (destination credit reversed)");
         assertEquals(StepStatus.COMPENSATED, debitStep.getStatus(), "DEBIT step must be COMPENSATED");
         assertEquals(StepStatus.COMPENSATED, holdStep.getStatus(), "HOLD step must be COMPENSATED");
+
+        // 2b. The compensated terminal state was announced exactly once, and nothing claims completion
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'payment.compensated'",
+                Integer.class, payment.getId().toString()));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'payment.completed'",
+                Integer.class, payment.getId().toString()));
 
         // 3. Verify Balances are Restored (Alice: 10,000 INR, Bob: 2,000 INR)
         AccountWithBalance aliceAfter = accountService.getAccount(aliceId);

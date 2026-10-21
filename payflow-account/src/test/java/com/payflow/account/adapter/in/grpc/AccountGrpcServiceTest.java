@@ -7,6 +7,8 @@ import com.payflow.account.usecase.AccountWithBalance;
 import com.payflow.account.v1.AccountResponse;
 import com.payflow.account.v1.AccountType;
 import com.payflow.account.v1.CreateAccountRequest;
+import com.payflow.account.v1.CreditAccountRequest;
+import com.payflow.account.v1.CreditAccountResponse;
 import com.payflow.account.v1.DebitAccountRequest;
 import com.payflow.account.v1.DebitAccountResponse;
 import com.payflow.account.v1.GetAccountRequest;
@@ -14,6 +16,8 @@ import com.payflow.account.v1.HoldFundsRequest;
 import com.payflow.account.v1.HoldFundsResponse;
 import com.payflow.account.v1.ReleaseFundsRequest;
 import com.payflow.account.v1.ReleaseFundsResponse;
+import com.payflow.account.v1.ReverseCreditRequest;
+import com.payflow.account.v1.ReverseCreditResponse;
 import com.payflow.account.v1.ReverseDebitRequest;
 import com.payflow.account.v1.ReverseDebitResponse;
 import com.payflow.common.error.PayFlowException;
@@ -58,6 +62,12 @@ public class AccountGrpcServiceTest {
 
     @Mock
     private StreamObserver<ReverseDebitResponse> reverseDebitResponseObserver;
+
+    @Mock
+    private StreamObserver<CreditAccountResponse> creditAccountResponseObserver;
+
+    @Mock
+    private StreamObserver<ReverseCreditResponse> reverseCreditResponseObserver;
 
     private AccountGrpcService grpcService;
 
@@ -301,5 +311,83 @@ public class AccountGrpcServiceTest {
         ReverseDebitResponse response = captor.getValue();
         assertTrue(response.getSuccess());
         assertEquals(10000L, response.getNewBalance());
+    }
+
+    @Test
+    @DisplayName("creditAccount: returns CreditAccountResponse with the destination's new balance")
+    void testCreditAccount_Success() {
+        CreditAccountRequest request = CreditAccountRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId(paymentId.toString())
+                .setAmount(4000L)
+                .setCurrency("INR")
+                .build();
+
+        Account account = new Account(accountId, ownerId, com.payflow.account.domain.AccountType.MERCHANT, "INR", 4000L);
+        when(accountService.creditAccount(accountId, paymentId, 4000L, "INR")).thenReturn(account);
+
+        grpcService.creditAccount(request, creditAccountResponseObserver);
+
+        ArgumentCaptor<CreditAccountResponse> captor = ArgumentCaptor.forClass(CreditAccountResponse.class);
+        verify(creditAccountResponseObserver).onNext(captor.capture());
+        verify(creditAccountResponseObserver).onCompleted();
+        assertTrue(captor.getValue().getSuccess());
+        assertEquals(4000L, captor.getValue().getNewBalance());
+    }
+
+    @Test
+    @DisplayName("creditAccount: a missing account maps to gRPC NOT_FOUND")
+    void testCreditAccount_NotFound() {
+        CreditAccountRequest request = CreditAccountRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId(paymentId.toString())
+                .setAmount(4000L)
+                .setCurrency("INR")
+                .build();
+        when(accountService.creditAccount(accountId, paymentId, 4000L, "INR"))
+                .thenThrow(PayFlowException.notFound("Account not found: " + accountId));
+
+        grpcService.creditAccount(request, creditAccountResponseObserver);
+
+        ArgumentCaptor<Throwable> captor = ArgumentCaptor.forClass(Throwable.class);
+        verify(creditAccountResponseObserver).onError(captor.capture());
+        assertEquals(Status.Code.NOT_FOUND, ((StatusRuntimeException) captor.getValue()).getStatus().getCode());
+    }
+
+    @Test
+    @DisplayName("creditAccount: a malformed payment id is rejected as INVALID_ARGUMENT")
+    void testCreditAccount_InvalidPaymentId() {
+        CreditAccountRequest request = CreditAccountRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId("not-a-uuid")
+                .setAmount(4000L)
+                .setCurrency("INR")
+                .build();
+
+        grpcService.creditAccount(request, creditAccountResponseObserver);
+
+        ArgumentCaptor<Throwable> captor = ArgumentCaptor.forClass(Throwable.class);
+        verify(creditAccountResponseObserver).onError(captor.capture());
+        assertEquals(Status.Code.INVALID_ARGUMENT, ((StatusRuntimeException) captor.getValue()).getStatus().getCode());
+    }
+
+    @Test
+    @DisplayName("reverseCredit: returns ReverseCreditResponse with the balance after the reversal")
+    void testReverseCredit_Success() {
+        ReverseCreditRequest request = ReverseCreditRequest.newBuilder()
+                .setAccountId(accountId.toString())
+                .setPaymentId(paymentId.toString())
+                .build();
+
+        Account account = new Account(accountId, ownerId, com.payflow.account.domain.AccountType.MERCHANT, "INR", 0L);
+        when(accountService.reverseCredit(accountId, paymentId)).thenReturn(account);
+
+        grpcService.reverseCredit(request, reverseCreditResponseObserver);
+
+        ArgumentCaptor<ReverseCreditResponse> captor = ArgumentCaptor.forClass(ReverseCreditResponse.class);
+        verify(reverseCreditResponseObserver).onNext(captor.capture());
+        verify(reverseCreditResponseObserver).onCompleted();
+        assertTrue(captor.getValue().getSuccess());
+        assertEquals(0L, captor.getValue().getNewBalance());
     }
 }

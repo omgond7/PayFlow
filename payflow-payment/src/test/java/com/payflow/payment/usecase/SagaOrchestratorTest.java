@@ -131,7 +131,7 @@ public class SagaOrchestratorTest {
     class HappyPathTests {
 
         @Test
-        @DisplayName("1. Happy path: executes all 5 steps in order (VALIDATE -> HOLD -> DEBIT -> CREDIT -> CONFIRM) to COMPLETED")
+        @DisplayName("1. Happy path: executes all 6 steps in order (VALIDATE -> HOLD -> DEBIT -> CREDIT -> LEDGER -> CONFIRM) to COMPLETED")
         void testExecutePayment_HappyPath() {
             Payment payment = new Payment(paymentId, "idem-100", sourceAccountId, destAccountId, 5000L, "INR", "Test payment");
 
@@ -145,12 +145,18 @@ public class SagaOrchestratorTest {
             InOrder inOrder = inOrder(accountServicePort, ledgerServicePort);
             inOrder.verify(accountServicePort).holdFunds(sourceAccountId, paymentId, 5000L, "INR");
             inOrder.verify(accountServicePort).debitAccount(sourceAccountId, paymentId, 5000L, "INR");
+            inOrder.verify(accountServicePort).creditAccount(destAccountId, paymentId, 5000L, "INR");
             inOrder.verify(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-100");
 
             // Verify no compensations were executed
             verify(accountServicePort, never()).releaseFunds(any(), any());
             verify(accountServicePort, never()).reverseDebit(any(), any());
+            verify(accountServicePort, never()).reverseCredit(any(), any());
             verify(ledgerServicePort, never()).reverseTransaction(any(), any());
+
+            // Completion is announced exactly once, and nothing claims compensation
+            verify(outboxWriter).insertEvent(eq("payment"), eq(paymentId.toString()), eq("payment.completed"), any());
+            verify(outboxWriter, never()).insertEvent(any(), any(), eq("payment.compensated"), any());
 
             // Verify metrics
             assertTrue(meterRegistry.find("payflow.saga.step.duration").tag("step", "CONFIRM").tag("status", "success").timer() != null);
@@ -234,38 +240,65 @@ public class SagaOrchestratorTest {
         }
 
         @Test
-        @DisplayName("6. Step 4 (CREDIT) failure: triggers reverseDebit then releaseFunds in strict reverse order")
+        @DisplayName("6. Step 4 (CREDIT) failure: ledger is never touched; reverseDebit then releaseFunds in reverse order")
         void testExecutePayment_Step4CreditFailure_CompensatesDebitAndHoldInReverse() {
             Payment payment = new Payment(paymentId, "idem-105", sourceAccountId, destAccountId, 5000L, "INR", "Credit fail");
+            doThrow(new RuntimeException("Destination account unavailable"))
+                    .when(accountServicePort).creditAccount(destAccountId, paymentId, 5000L, "INR");
+
+            Payment result = sagaOrchestrator.executePayment(payment);
+
+            assertEquals(PaymentStatus.COMPENSATED, result.getStatus());
+            assertTrue(result.getErrorMessage().contains("Destination account unavailable"));
+
+            verify(accountServicePort).debitAccount(sourceAccountId, paymentId, 5000L, "INR");
+            verify(accountServicePort).creditAccount(destAccountId, paymentId, 5000L, "INR");
+            verify(ledgerServicePort, never()).postTransaction(any(), any(), any(), anyLong(), anyString(), anyString());
+
+            // The failed credit step is not compensated; only the steps that completed before it are
+            InOrder compOrder = inOrder(accountServicePort);
+            compOrder.verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
+            compOrder.verify(accountServicePort).releaseFunds(sourceAccountId, paymentId);
+            verify(accountServicePort, never()).reverseCredit(any(), any());
+            verify(ledgerServicePort, never()).reverseTransaction(any(), any());
+
+            verify(outboxWriter).insertEvent(eq("payment"), eq(paymentId.toString()), eq("payment.compensated"), any());
+            verify(outboxWriter, never()).insertEvent(any(), any(), eq("payment.completed"), any());
+        }
+
+        @Test
+        @DisplayName("6b. Step 5 (LEDGER) failure: the destination credit is reversed, then debit, then hold")
+        void testExecutePayment_Step5LedgerFailure_ReversesCreditDebitAndHold() {
+            Payment payment = new Payment(paymentId, "idem-105b", sourceAccountId, destAccountId, 5000L, "INR", "Ledger fail");
             doThrow(new RuntimeException("Ledger service unavailable"))
-                    .when(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-105");
+                    .when(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-105b");
 
             Payment result = sagaOrchestrator.executePayment(payment);
 
             assertEquals(PaymentStatus.COMPENSATED, result.getStatus());
 
-            // Forward steps executed: HOLD, DEBIT, CREDIT (failed)
-            verify(accountServicePort).holdFunds(sourceAccountId, paymentId, 5000L, "INR");
-            verify(accountServicePort).debitAccount(sourceAccountId, paymentId, 5000L, "INR");
-            verify(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-105");
+            verify(accountServicePort).creditAccount(destAccountId, paymentId, 5000L, "INR");
+            verify(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-105b");
 
-            // Verify strict reverse compensation order: 1. reverseDebit -> 2. releaseFunds
-            InOrder compOrder = inOrder(accountServicePort, ledgerServicePort);
+            // Strict reverse order: 1. reverseCredit -> 2. reverseDebit -> 3. releaseFunds
+            InOrder compOrder = inOrder(accountServicePort);
+            compOrder.verify(accountServicePort).reverseCredit(destAccountId, paymentId);
             compOrder.verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
             compOrder.verify(accountServicePort).releaseFunds(sourceAccountId, paymentId);
 
-            // Step 4 failed, so reverseTransaction was not needed
+            // The ledger post never succeeded, so there is nothing to reverse there
             verify(ledgerServicePort, never()).reverseTransaction(any(), any());
+            verify(outboxWriter).insertEvent(eq("payment"), eq(paymentId.toString()), eq("payment.compensated"), any());
         }
 
         @Test
-        @DisplayName("7. Explicit compensate() from order 5: executes reverseTransaction -> reverseDebit -> releaseFunds in reverse order")
+        @DisplayName("7. Explicit compensate() from order 6: reverses ledger -> credit -> debit -> hold in reverse order")
         void testCompensateFromOrder5() {
             Payment payment = new Payment(paymentId, "idem-106", sourceAccountId, destAccountId, 5000L, "INR", "Full compensation");
             payment.setStatus(PaymentStatus.FAILED);
             stateMachineFactory.build(payment);
 
-            // Mark steps 1, 2, 3, 4 as COMPLETED
+            // Mark steps 1, 2, 3, 4, 5 as COMPLETED
             SagaStep s1 = new SagaStep(paymentId, StepName.VALIDATE, 1);
             s1.complete();
             SagaStep s2 = new SagaStep(paymentId, StepName.HOLD, 2);
@@ -274,16 +307,19 @@ public class SagaOrchestratorTest {
             s3.complete();
             SagaStep s4 = new SagaStep(paymentId, StepName.CREDIT, 4);
             s4.complete();
+            SagaStep s5 = new SagaStep(paymentId, StepName.LEDGER, 5);
+            s5.complete();
 
-            stepsStore.addAll(List.of(s1, s2, s3, s4));
+            stepsStore.addAll(List.of(s1, s2, s3, s4, s5));
 
-            Payment compensated = sagaOrchestrator.compensate(payment, 5);
+            Payment compensated = sagaOrchestrator.compensate(payment, 6);
 
             assertEquals(PaymentStatus.COMPENSATED, compensated.getStatus());
 
-            // Verify 3-step reverse order: CREDIT (4) -> DEBIT (3) -> HOLD (2)
+            // Verify 4-step reverse order: LEDGER (5) -> CREDIT (4) -> DEBIT (3) -> HOLD (2)
             InOrder compOrder = inOrder(ledgerServicePort, accountServicePort);
             compOrder.verify(ledgerServicePort).reverseTransaction(paymentId, "idem-106");
+            compOrder.verify(accountServicePort).reverseCredit(destAccountId, paymentId);
             compOrder.verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
             compOrder.verify(accountServicePort).releaseFunds(sourceAccountId, paymentId);
         }
@@ -306,9 +342,10 @@ public class SagaOrchestratorTest {
             step2.complete();
             SagaStep step3 = new SagaStep(paymentId, StepName.DEBIT, 3);
             SagaStep step4 = new SagaStep(paymentId, StepName.CREDIT, 4);
-            SagaStep step5 = new SagaStep(paymentId, StepName.CONFIRM, 5);
+            SagaStep step5 = new SagaStep(paymentId, StepName.LEDGER, 5);
+            SagaStep step6 = new SagaStep(paymentId, StepName.CONFIRM, 6);
 
-            stepsStore.addAll(List.of(step1, step2, step3, step4, step5));
+            stepsStore.addAll(List.of(step1, step2, step3, step4, step5, step6));
 
             Payment result = sagaOrchestrator.executePayment(payment);
 
@@ -316,8 +353,9 @@ public class SagaOrchestratorTest {
 
             // Step 2 was already completed, so holdFunds must NOT be called again
             verify(accountServicePort, never()).holdFunds(any(), any(), anyLong(), anyString());
-            // Step 3, 4 executed
+            // Steps 3, 4, 5 executed
             verify(accountServicePort).debitAccount(sourceAccountId, paymentId, 5000L, "INR");
+            verify(accountServicePort).creditAccount(destAccountId, paymentId, 5000L, "INR");
             verify(ledgerServicePort).postTransaction(paymentId, sourceAccountId, destAccountId, 5000L, "INR", "idem-107");
         }
 
@@ -334,14 +372,16 @@ public class SagaOrchestratorTest {
             s3.complete();
             SagaStep s4 = new SagaStep(paymentId, StepName.CREDIT, 4);
             s4.complete();
+            SagaStep s5 = new SagaStep(paymentId, StepName.LEDGER, 5);
+            s5.complete();
 
-            stepsStore.addAll(List.of(s2, s3, s4));
+            stepsStore.addAll(List.of(s2, s3, s4, s5));
 
             // Make reverseTransaction throw
             doThrow(new RuntimeException("Ledger DB connection failure"))
                     .when(ledgerServicePort).reverseTransaction(paymentId, "idem-108");
 
-            Payment result = sagaOrchestrator.compensate(payment, 5);
+            Payment result = sagaOrchestrator.compensate(payment, 6);
 
             assertEquals(PaymentStatus.COMPENSATED, result.getStatus());
             assertTrue(result.getErrorMessage().contains("CRITICAL: Incomplete compensation"));
@@ -349,7 +389,8 @@ public class SagaOrchestratorTest {
             // Verify DLQ outbox event was published for failed step
             verify(outboxWriter).insertEvent(eq("payment"), eq(paymentId.toString()), eq("saga.compensation.failed"), any());
 
-            // Even though reverseTransaction threw, reverseDebit and releaseFunds were still executed
+            // Even though reverseTransaction threw, reverseCredit, reverseDebit and releaseFunds were still executed
+            verify(accountServicePort).reverseCredit(destAccountId, paymentId);
             verify(accountServicePort).reverseDebit(sourceAccountId, paymentId);
             verify(accountServicePort).releaseFunds(sourceAccountId, paymentId);
         }

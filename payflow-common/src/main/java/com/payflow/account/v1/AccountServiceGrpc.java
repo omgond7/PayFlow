@@ -201,6 +201,68 @@ public final class AccountServiceGrpc {
     return getReverseDebitMethod;
   }
 
+  private static volatile io.grpc.MethodDescriptor<com.payflow.account.v1.CreditAccountRequest,
+      com.payflow.account.v1.CreditAccountResponse> getCreditAccountMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "CreditAccount",
+      requestType = com.payflow.account.v1.CreditAccountRequest.class,
+      responseType = com.payflow.account.v1.CreditAccountResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.payflow.account.v1.CreditAccountRequest,
+      com.payflow.account.v1.CreditAccountResponse> getCreditAccountMethod() {
+    io.grpc.MethodDescriptor<com.payflow.account.v1.CreditAccountRequest, com.payflow.account.v1.CreditAccountResponse> getCreditAccountMethod;
+    if ((getCreditAccountMethod = AccountServiceGrpc.getCreditAccountMethod) == null) {
+      synchronized (AccountServiceGrpc.class) {
+        if ((getCreditAccountMethod = AccountServiceGrpc.getCreditAccountMethod) == null) {
+          AccountServiceGrpc.getCreditAccountMethod = getCreditAccountMethod =
+              io.grpc.MethodDescriptor.<com.payflow.account.v1.CreditAccountRequest, com.payflow.account.v1.CreditAccountResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "CreditAccount"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.payflow.account.v1.CreditAccountRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.payflow.account.v1.CreditAccountResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new AccountServiceMethodDescriptorSupplier("CreditAccount"))
+              .build();
+        }
+      }
+    }
+    return getCreditAccountMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.payflow.account.v1.ReverseCreditRequest,
+      com.payflow.account.v1.ReverseCreditResponse> getReverseCreditMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "ReverseCredit",
+      requestType = com.payflow.account.v1.ReverseCreditRequest.class,
+      responseType = com.payflow.account.v1.ReverseCreditResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.payflow.account.v1.ReverseCreditRequest,
+      com.payflow.account.v1.ReverseCreditResponse> getReverseCreditMethod() {
+    io.grpc.MethodDescriptor<com.payflow.account.v1.ReverseCreditRequest, com.payflow.account.v1.ReverseCreditResponse> getReverseCreditMethod;
+    if ((getReverseCreditMethod = AccountServiceGrpc.getReverseCreditMethod) == null) {
+      synchronized (AccountServiceGrpc.class) {
+        if ((getReverseCreditMethod = AccountServiceGrpc.getReverseCreditMethod) == null) {
+          AccountServiceGrpc.getReverseCreditMethod = getReverseCreditMethod =
+              io.grpc.MethodDescriptor.<com.payflow.account.v1.ReverseCreditRequest, com.payflow.account.v1.ReverseCreditResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "ReverseCredit"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.payflow.account.v1.ReverseCreditRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.payflow.account.v1.ReverseCreditResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new AccountServiceMethodDescriptorSupplier("ReverseCredit"))
+              .build();
+        }
+      }
+    }
+    return getReverseCreditMethod;
+  }
+
   /**
    * Creates a new async stub that supports all call types for the service
    */
@@ -290,6 +352,26 @@ public final class AccountServiceGrpc {
         io.grpc.stub.StreamObserver<com.payflow.account.v1.ReverseDebitResponse> responseObserver) {
       io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getReverseDebitMethod(), responseObserver);
     }
+
+    /**
+     * <pre>
+     * Credits the destination of a payment. Idempotent per payment_id.
+     * </pre>
+     */
+    default void creditAccount(com.payflow.account.v1.CreditAccountRequest request,
+        io.grpc.stub.StreamObserver<com.payflow.account.v1.CreditAccountResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getCreditAccountMethod(), responseObserver);
+    }
+
+    /**
+     * <pre>
+     * Compensation for CreditAccount. A no-op when the payment was never credited or is already reversed.
+     * </pre>
+     */
+    default void reverseCredit(com.payflow.account.v1.ReverseCreditRequest request,
+        io.grpc.stub.StreamObserver<com.payflow.account.v1.ReverseCreditResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getReverseCreditMethod(), responseObserver);
+    }
   }
 
   /**
@@ -366,6 +448,28 @@ public final class AccountServiceGrpc {
       io.grpc.stub.ClientCalls.asyncUnaryCall(
           getChannel().newCall(getReverseDebitMethod(), getCallOptions()), request, responseObserver);
     }
+
+    /**
+     * <pre>
+     * Credits the destination of a payment. Idempotent per payment_id.
+     * </pre>
+     */
+    public void creditAccount(com.payflow.account.v1.CreditAccountRequest request,
+        io.grpc.stub.StreamObserver<com.payflow.account.v1.CreditAccountResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getCreditAccountMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     * <pre>
+     * Compensation for CreditAccount. A no-op when the payment was never credited or is already reversed.
+     * </pre>
+     */
+    public void reverseCredit(com.payflow.account.v1.ReverseCreditRequest request,
+        io.grpc.stub.StreamObserver<com.payflow.account.v1.ReverseCreditResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getReverseCreditMethod(), getCallOptions()), request, responseObserver);
+    }
   }
 
   /**
@@ -424,6 +528,26 @@ public final class AccountServiceGrpc {
     public com.payflow.account.v1.ReverseDebitResponse reverseDebit(com.payflow.account.v1.ReverseDebitRequest request) {
       return io.grpc.stub.ClientCalls.blockingUnaryCall(
           getChannel(), getReverseDebitMethod(), getCallOptions(), request);
+    }
+
+    /**
+     * <pre>
+     * Credits the destination of a payment. Idempotent per payment_id.
+     * </pre>
+     */
+    public com.payflow.account.v1.CreditAccountResponse creditAccount(com.payflow.account.v1.CreditAccountRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getCreditAccountMethod(), getCallOptions(), request);
+    }
+
+    /**
+     * <pre>
+     * Compensation for CreditAccount. A no-op when the payment was never credited or is already reversed.
+     * </pre>
+     */
+    public com.payflow.account.v1.ReverseCreditResponse reverseCredit(com.payflow.account.v1.ReverseCreditRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getReverseCreditMethod(), getCallOptions(), request);
     }
   }
 
@@ -490,6 +614,28 @@ public final class AccountServiceGrpc {
       return io.grpc.stub.ClientCalls.futureUnaryCall(
           getChannel().newCall(getReverseDebitMethod(), getCallOptions()), request);
     }
+
+    /**
+     * <pre>
+     * Credits the destination of a payment. Idempotent per payment_id.
+     * </pre>
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.payflow.account.v1.CreditAccountResponse> creditAccount(
+        com.payflow.account.v1.CreditAccountRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getCreditAccountMethod(), getCallOptions()), request);
+    }
+
+    /**
+     * <pre>
+     * Compensation for CreditAccount. A no-op when the payment was never credited or is already reversed.
+     * </pre>
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.payflow.account.v1.ReverseCreditResponse> reverseCredit(
+        com.payflow.account.v1.ReverseCreditRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getReverseCreditMethod(), getCallOptions()), request);
+    }
   }
 
   private static final int METHODID_CREATE_ACCOUNT = 0;
@@ -498,6 +644,8 @@ public final class AccountServiceGrpc {
   private static final int METHODID_RELEASE_FUNDS = 3;
   private static final int METHODID_DEBIT_ACCOUNT = 4;
   private static final int METHODID_REVERSE_DEBIT = 5;
+  private static final int METHODID_CREDIT_ACCOUNT = 6;
+  private static final int METHODID_REVERSE_CREDIT = 7;
 
   private static final class MethodHandlers<Req, Resp> implements
       io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
@@ -539,6 +687,14 @@ public final class AccountServiceGrpc {
         case METHODID_REVERSE_DEBIT:
           serviceImpl.reverseDebit((com.payflow.account.v1.ReverseDebitRequest) request,
               (io.grpc.stub.StreamObserver<com.payflow.account.v1.ReverseDebitResponse>) responseObserver);
+          break;
+        case METHODID_CREDIT_ACCOUNT:
+          serviceImpl.creditAccount((com.payflow.account.v1.CreditAccountRequest) request,
+              (io.grpc.stub.StreamObserver<com.payflow.account.v1.CreditAccountResponse>) responseObserver);
+          break;
+        case METHODID_REVERSE_CREDIT:
+          serviceImpl.reverseCredit((com.payflow.account.v1.ReverseCreditRequest) request,
+              (io.grpc.stub.StreamObserver<com.payflow.account.v1.ReverseCreditResponse>) responseObserver);
           break;
         default:
           throw new AssertionError();
@@ -600,6 +756,20 @@ public final class AccountServiceGrpc {
               com.payflow.account.v1.ReverseDebitRequest,
               com.payflow.account.v1.ReverseDebitResponse>(
                 service, METHODID_REVERSE_DEBIT)))
+        .addMethod(
+          getCreditAccountMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.payflow.account.v1.CreditAccountRequest,
+              com.payflow.account.v1.CreditAccountResponse>(
+                service, METHODID_CREDIT_ACCOUNT)))
+        .addMethod(
+          getReverseCreditMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.payflow.account.v1.ReverseCreditRequest,
+              com.payflow.account.v1.ReverseCreditResponse>(
+                service, METHODID_REVERSE_CREDIT)))
         .build();
   }
 
@@ -654,6 +824,8 @@ public final class AccountServiceGrpc {
               .addMethod(getReleaseFundsMethod())
               .addMethod(getDebitAccountMethod())
               .addMethod(getReverseDebitMethod())
+              .addMethod(getCreditAccountMethod())
+              .addMethod(getReverseCreditMethod())
               .build();
         }
       }

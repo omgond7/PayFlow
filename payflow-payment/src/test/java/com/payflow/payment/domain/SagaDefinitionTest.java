@@ -21,13 +21,13 @@ public class SagaDefinitionTest {
     class SagaDefinitionSpecs {
 
         @Test
-        @DisplayName("1. Default payment saga definition contains exactly 5 steps in strictly increasing order (1 to 5)")
-        void testDefaultDefinitionHasFiveStepsInOrder() {
+        @DisplayName("1. Default payment saga definition contains exactly 6 steps in strictly increasing order (1 to 6)")
+        void testDefaultDefinitionHasSixStepsInOrder() {
             SagaDefinition sagaDef = SagaDefinition.defaultDefinition();
             List<SagaDefinition.SagaStepDef> steps = sagaDef.getSteps();
 
             assertNotNull(steps);
-            assertEquals(5, steps.size(), "Default Saga definition must contain exactly 5 steps");
+            assertEquals(6, steps.size(), "Default Saga definition must contain exactly 6 steps");
 
             assertEquals(1, steps.get(0).order());
             assertEquals(StepName.VALIDATE, steps.get(0).name());
@@ -44,47 +44,56 @@ public class SagaDefinitionTest {
             assertEquals(PaymentEvent.DEBIT, steps.get(2).fsmEvent());
             assertEquals(PaymentEvent.START_COMPENSATION, steps.get(2).compensationEvent());
 
+            // Credits the destination account; the payment stays in CREDITING, so no state machine event
             assertEquals(4, steps.get(3).order());
             assertEquals(StepName.CREDIT, steps.get(3).name());
-            assertEquals(PaymentEvent.CREDIT, steps.get(3).fsmEvent());
+            assertNull(steps.get(3).fsmEvent());
             assertEquals(PaymentEvent.START_COMPENSATION, steps.get(3).compensationEvent());
 
+            // Posts the ledger transaction and is the step that leaves CREDITING
             assertEquals(5, steps.get(4).order());
-            assertEquals(StepName.CONFIRM, steps.get(4).name());
-            assertEquals(PaymentEvent.CONFIRM, steps.get(4).fsmEvent());
-            assertNull(steps.get(4).compensationEvent());
+            assertEquals(StepName.LEDGER, steps.get(4).name());
+            assertEquals(PaymentEvent.CREDIT, steps.get(4).fsmEvent());
+            assertEquals(PaymentEvent.START_COMPENSATION, steps.get(4).compensationEvent());
+
+            assertEquals(6, steps.get(5).order());
+            assertEquals(StepName.CONFIRM, steps.get(5).name());
+            assertEquals(PaymentEvent.CONFIRM, steps.get(5).fsmEvent());
+            assertNull(steps.get(5).compensationEvent());
+
+            assertEquals(6, sagaDef.lastStepOrder());
         }
 
         @Test
-        @DisplayName("2. Compensation order returns only compensable steps in reverse order (CREDIT -> DEBIT -> HOLD)")
-        void testCompensationOrderReturnsThreeStepsInReverse() {
+        @DisplayName("2. Compensation order returns only compensable steps in reverse order (LEDGER -> CREDIT -> DEBIT -> HOLD)")
+        void testCompensationOrderReturnsFourStepsInReverse() {
             SagaDefinition sagaDef = SagaDefinition.defaultDefinition();
             List<SagaDefinition.SagaStepDef> compensationSteps = sagaDef.compensationOrder();
 
             assertNotNull(compensationSteps);
-            assertEquals(3, compensationSteps.size(), "Compensation order must contain exactly 3 steps");
+            assertEquals(4, compensationSteps.size(), "Compensation order must contain exactly 4 steps");
 
-            // 1st compensating step: CREDIT (order 4)
-            assertEquals(StepName.CREDIT, compensationSteps.get(0).name());
-            assertEquals(4, compensationSteps.get(0).order());
+            assertEquals(StepName.LEDGER, compensationSteps.get(0).name());
+            assertEquals(5, compensationSteps.get(0).order());
 
-            // 2nd compensating step: DEBIT (order 3)
-            assertEquals(StepName.DEBIT, compensationSteps.get(1).name());
-            assertEquals(3, compensationSteps.get(1).order());
+            assertEquals(StepName.CREDIT, compensationSteps.get(1).name());
+            assertEquals(4, compensationSteps.get(1).order());
 
-            // 3rd compensating step: HOLD (order 2)
-            assertEquals(StepName.HOLD, compensationSteps.get(2).name());
-            assertEquals(2, compensationSteps.get(2).order());
+            assertEquals(StepName.DEBIT, compensationSteps.get(2).name());
+            assertEquals(3, compensationSteps.get(2).order());
+
+            assertEquals(StepName.HOLD, compensationSteps.get(3).name());
+            assertEquals(2, compensationSteps.get(3).order());
         }
 
         @Test
-        @DisplayName("3. Step 1 (VALIDATE) and Step 5 (CONFIRM) are strictly non-compensable")
+        @DisplayName("3. Step 1 (VALIDATE) and Step 6 (CONFIRM) are strictly non-compensable")
         void testValidateAndConfirmAreNonCompensable() {
             SagaDefinition sagaDef = SagaDefinition.defaultDefinition();
             List<SagaDefinition.SagaStepDef> steps = sagaDef.getSteps();
 
             assertNull(steps.get(0).compensationEvent(), "VALIDATE step must have null compensation event");
-            assertNull(steps.get(4).compensationEvent(), "CONFIRM step must have null compensation event");
+            assertNull(steps.get(5).compensationEvent(), "CONFIRM step must have null compensation event");
 
             boolean containsValidate = sagaDef.compensationOrder().stream().anyMatch(s -> s.name() == StepName.VALIDATE);
             boolean containsConfirm = sagaDef.compensationOrder().stream().anyMatch(s -> s.name() == StepName.CONFIRM);

@@ -42,4 +42,24 @@ public interface AccountServicePort {
      * @param paymentId Payment UUID
      */
     void reverseDebit(UUID accountId, UUID paymentId);
+
+    /**
+     * Credits the destination account. Idempotent per payment: repeating the call for the same
+     * payment does not credit twice, so the saga may retry or resume it freely.
+     *
+     * @param accountId Destination Account UUID
+     * @param paymentId Payment UUID
+     * @param amount    Amount in smallest currency units
+     * @param currency  Currency code
+     */
+    void creditAccount(UUID accountId, UUID paymentId, long amount, String currency);
+
+    /**
+     * Takes back a previous credit from the destination account (compensation action for credit).
+     * A no-op when the payment never credited the account.
+     *
+     * @param accountId Destination Account UUID
+     * @param paymentId Payment UUID
+     */
+    void reverseCredit(UUID accountId, UUID paymentId);
 }

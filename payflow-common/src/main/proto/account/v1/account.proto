@@ -13,6 +13,10 @@ service AccountService {
   rpc ReleaseFunds(ReleaseFundsRequest) returns (ReleaseFundsResponse);
   rpc DebitAccount(DebitAccountRequest) returns (DebitAccountResponse);
   rpc ReverseDebit(ReverseDebitRequest) returns (ReverseDebitResponse);
+  // Credits the destination of a payment. Idempotent per payment_id.
+  rpc CreditAccount(CreditAccountRequest) returns (CreditAccountResponse);
+  // Compensation for CreditAccount. A no-op when the payment was never credited or is already reversed.
+  rpc ReverseCredit(ReverseCreditRequest) returns (ReverseCreditResponse);
 }
 
 enum AccountType {
@@ -107,6 +111,28 @@ message ReverseDebitRequest {
 }
 
 message ReverseDebitResponse {
+  bool success = 1;
+  int64 new_balance = 2;
+}
+
+message CreditAccountRequest {
+  string account_id = 1;
+  string payment_id = 2;
+  int64 amount = 3;
+  string currency = 4;
+}
+
+message CreditAccountResponse {
+  bool success = 1;
+  int64 new_balance = 2;
+}
+
+message ReverseCreditRequest {
+  string account_id = 1;
+  string payment_id = 2;
+}
+
+message ReverseCreditResponse {
   bool success = 1;
   int64 new_balance = 2;
 }

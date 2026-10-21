@@ -158,8 +158,8 @@ public class SagaRecoveryJobTest {
         int recovered = sagaRecoveryJob.runRecovery();
 
         assertEquals(2, recovered);
-        verify(sagaOrchestrator, times(1)).compensate(stuckFailedPayment, 5);
-        verify(sagaOrchestrator, times(1)).compensate(stuckCompensatingPayment, 5);
+        verify(sagaOrchestrator, times(1)).compensate(stuckFailedPayment, 6);
+        verify(sagaOrchestrator, times(1)).compensate(stuckCompensatingPayment, 6);
         verify(sagaOrchestrator, never()).executePayment(any());
 
         Counter successCounter = meterRegistry.find("payflow.saga.recovery.total")

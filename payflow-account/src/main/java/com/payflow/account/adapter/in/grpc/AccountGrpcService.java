@@ -7,6 +7,8 @@ import com.payflow.account.usecase.AccountWithBalance;
 import com.payflow.account.v1.AccountResponse;
 import com.payflow.account.v1.AccountServiceGrpc;
 import com.payflow.account.v1.CreateAccountRequest;
+import com.payflow.account.v1.CreditAccountRequest;
+import com.payflow.account.v1.CreditAccountResponse;
 import com.payflow.account.v1.DebitAccountRequest;
 import com.payflow.account.v1.DebitAccountResponse;
 import com.payflow.account.v1.GetAccountRequest;
@@ -14,6 +16,8 @@ import com.payflow.account.v1.HoldFundsRequest;
 import com.payflow.account.v1.HoldFundsResponse;
 import com.payflow.account.v1.ReleaseFundsRequest;
 import com.payflow.account.v1.ReleaseFundsResponse;
+import com.payflow.account.v1.ReverseCreditRequest;
+import com.payflow.account.v1.ReverseCreditResponse;
 import com.payflow.account.v1.ReverseDebitRequest;
 import com.payflow.account.v1.ReverseDebitResponse;
 import com.payflow.common.error.ErrorCode;
@@ -174,6 +178,47 @@ public class AccountGrpcService extends AccountServiceGrpc.AccountServiceImplBas
                     .build();
 
             responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        } catch (Exception ex) {
+            handleError(ex, responseObserver);
+        }
+    }
+
+    @Override
+    public void creditAccount(CreditAccountRequest request, StreamObserver<CreditAccountResponse> responseObserver) {
+        try {
+            UUID accountId = parseUuid(request.getAccountId(), "account_id");
+            UUID paymentId = parseUuid(request.getPaymentId(), "payment_id");
+
+            Account account = accountService.creditAccount(
+                    accountId,
+                    paymentId,
+                    request.getAmount(),
+                    request.getCurrency()
+            );
+
+            responseObserver.onNext(CreditAccountResponse.newBuilder()
+                    .setSuccess(true)
+                    .setNewBalance(account.getBalance())
+                    .build());
+            responseObserver.onCompleted();
+        } catch (Exception ex) {
+            handleError(ex, responseObserver);
+        }
+    }
+
+    @Override
+    public void reverseCredit(ReverseCreditRequest request, StreamObserver<ReverseCreditResponse> responseObserver) {
+        try {
+            UUID accountId = parseUuid(request.getAccountId(), "account_id");
+            UUID paymentId = parseUuid(request.getPaymentId(), "payment_id");
+
+            Account account = accountService.reverseCredit(accountId, paymentId);
+
+            responseObserver.onNext(ReverseCreditResponse.newBuilder()
+                    .setSuccess(true)
+                    .setNewBalance(account.getBalance())
+                    .build());
             responseObserver.onCompleted();
         } catch (Exception ex) {
             handleError(ex, responseObserver);
