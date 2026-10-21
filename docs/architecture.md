@@ -123,7 +123,7 @@ In payment processing, processing events for a single account or payment out of 
 
 ### Partition Key Invariants
 1. **Account Lifecycle Events**: Keyed by `source_account_id` or `dest_account_id`. Guarantees all balance mutations for an account land on the **same Kafka partition**, ensuring strict single-thread FIFO sequencing.
-2. **Payment Saga Events**: Keyed by `payment_id`. Guarantees all lifecycle transitions for a specific payment (`PENDING` -> `AUTHORIZING` -> `CAPTURING` -> `COMPLETED`) are consumed in strict chronological order.
+2. **Payment Saga Events**: Keyed by `payment_id`. Guarantees all lifecycle transitions for a specific payment (`CREATED` -> `VALIDATING` -> `HOLDING` -> `DEBITING` -> `CREDITING` -> `CONFIRMING` -> `COMPLETED`) are consumed in strict chronological order.
 3. **Consumer Rebalance Handling**:
    - `enable.auto.commit: false`
    - Offsets are committed only after the consumer successfully processes the event and executes any idempotent side effects.
@@ -135,37 +135,56 @@ In payment processing, processing events for a single account or payment out of 
 PayFlow uses **Orchestration-Based Saga** to maintain data consistency across decoupled microservices without distributed 2PC (Two-Phase Commit) locks.
 
 ### 4.1 Forward Execution Lifecycle
+
+The payment moves through the `PaymentStatus` states below while the orchestrator runs six persisted steps (`saga_steps`). Each step is skipped on resume if it already `COMPLETED`.
+
 ```
 Client Request
       │
       ▼
-  [PENDING]
-      │  Step 1: Reserve Hold on Source Account (payflow-account gRPC)
-      ▼
- [AUTHORIZING] ─── (Hold Failed) ────────────────────────┐
-      │                                                  │
-      ▼ (Hold Reserved)                                  │
-  [AUTHORIZED]                                           │
-      │  Step 2: Record Debit & Credit Ledger Entries     │
-      ▼          (payflow-ledger gRPC)                   │
-  [EXECUTING] ──── (Ledger Failed) ────────────────┐     │
-      │                                            │     │
-      ▼ (Ledger Balanced & Persisted)              │     │
-  [CONFIRMING]                                     │     │
-      │  Step 3: Capture Hold (payflow-account)    │     │
-      ▼                                            │     │
-  [COMPLETED] ── Emit Domain Event                 │     │
-                                                   ▼     ▼
-                                            [COMPENSATING]
-                                                   │  Compensate Steps:
-                                                   │  1. Release Hold
-                                                   │  2. Post Reversing Ledger Entries
-                                                   ▼
-                                               [FAILED]
+  [CREATED] ──── Step 1 VALIDATE ───────────────────────────────┐
+      ▼                                                         │
+ [VALIDATING]                                                   │
+      ▼                                                         │
+  [HOLDING]  ──── Step 2 HOLD    (AccountService.HoldFunds)     │
+      ▼                                                         │
+ [DEBITING]  ──── Step 3 DEBIT   (AccountService.DebitAccount)  │ any step
+      ▼                                                         │ fails or
+ [CREDITING] ──── Step 4 CREDIT  (AccountService.CreditAccount) │ times out
+      │     └──── Step 5 LEDGER  (LedgerService.PostTransaction)│
+      ▼                                                         │
+ [CONFIRMING] ─── Step 6 CONFIRM ── writes payment.completed    │
+      ▼                                                         │
+ [COMPLETED]                                                    ▼
+                                                           [FAILED]
+                                                               ▼
+                                                        [COMPENSATING]
+                                                               ▼
+                                                        [COMPENSATED] ── writes payment.compensated
 ```
 
-### 4.2 Automated Crash Resilience & Stranded Saga Sweeper
-- **`SagaRecoveryService`**: Runs a background scheduled sweeper scanning for payments stuck in transient states (`PENDING`, `AUTHORIZING`, `EXECUTING`, `CONFIRMING`, `COMPENSATING`) past a configurable timeout threshold.
+`CREDITING` is one state that covers both the destination credit (step 4) and the ledger post (step 5): step 4 fires no state machine event, and step 5 fires `CREDIT` to leave the state.
+
+### 4.2 Compensation
+
+Only steps that **completed** are undone, in reverse order. A step that failed never took effect.
+
+| Step | Compensation | Idempotent? |
+|:---|:---|:---|
+| 5 `LEDGER` | `ReverseTransaction` posts counter-entries (the ledger is append-only) | Yes, keyed by the payment's idempotency key |
+| 4 `CREDIT` | `ReverseCredit` takes the credited amount back from the destination | Yes: `payment_credits` holds one row per payment (`APPLIED` → `REVERSED`), and a second reversal is a no-op |
+| 3 `DEBIT` | `ReverseDebit` credits the source back, using the payment's hold record | **No.** It re-credits on every call; see the roadmap |
+| 2 `HOLD` | `ReleaseFunds` | Yes: with no active hold it returns without changing anything |
+
+`CreditAccount` is idempotent for the same reason: a retry, or a recovery run after a crash, finds the `payment_credits` row and returns without crediting again. A credit that was already reversed is rejected with `CONFLICT`, so a compensated payment cannot be re-applied. `ReverseCredit` refuses to take a balance below zero: if the credited funds were already spent, the compensation fails, the saga emits a `saga.compensation.failed` event, and the payment is flagged for manual follow-up.
+
+### 4.3 Terminal Events
+
+`payment.completed` and `payment.compensated` are inserted into `outbox_events` in the **same database transaction** as the payment's terminal status update, so the event exists if and only if that status change committed.
+
+### 4.4 Automated Crash Resilience & Stranded Saga Sweeper
+- **`SagaRecoveryService`**: Runs a background scheduled sweeper scanning for payments stuck in non-terminal states (`CREATED`, `VALIDATING`, `HOLDING`, `DEBITING`, `CREDITING`, `CONFIRMING`, `FAILED`, `COMPENSATING`) past a configurable timeout threshold (default 5 minutes).
+- Each worker first claims the payment with an optimistic `version` compare-and-swap, so two workers never process the same payment.
 - Automatically resumes forward execution or executes backward compensation.
 - **Exponential Backoff Compensation**: Up to 3 retry attempts with exponential delay. On terminal failure, emits a critical DLQ event (`saga.compensation.failed`) for operator intervention.
 

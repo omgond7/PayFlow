@@ -15,7 +15,7 @@
 <p align="center">
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/omgond7/PayFlow/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/microservices-6-8b5cf6?style=flat-square" alt="6 services">
-  <img src="https://img.shields.io/badge/tests-416_%40Test_methods-22c55e?style=flat-square" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-431_%40Test_methods-22c55e?style=flat-square" alt="Tests">
   <img src="https://img.shields.io/badge/ledger-%CE%A3_amount_%3D_0-10b981?style=flat-square" alt="Ledger invariant">
   <img src="https://img.shields.io/badge/money-BIGINT_minor_units-0ea5e9?style=flat-square" alt="Minor units">
   <img src="https://img.shields.io/badge/delivery-at--least--once_%2B_idempotent-f59e0b?style=flat-square" alt="Delivery">
@@ -127,7 +127,7 @@ flowchart LR
 
     client -- HTTPS --> gw
     gw -- gRPC --> pay & acc & led
-    pay -- "HoldFunds / ReleaseFunds<br/>DebitAccount / ReverseDebit" --> acc
+    pay -- "HoldFunds / ReleaseFunds<br/>DebitAccount / ReverseDebit<br/>CreditAccount / ReverseCredit" --> acc
     pay -- "PostTransaction<br/>ReverseTransaction" --> led
     gw -. "token bucket · idempotency cache" .-> rd
     pay & acc & led -- "state + outbox row<br/>(same transaction)" --> pg
@@ -218,11 +218,12 @@ sequenceDiagram
     P->>A: HoldFunds(source, amount)
     A->>A: SELECT … FOR UPDATE<br/>available = balance − Σ active holds
     A-->>P: hold ACTIVE
-    P->>A: DebitAccount (capture hold)
+    P->>A: DebitAccount (capture hold on source)
+    P->>A: CreditAccount (destination) — idempotent per payment
     P->>L: PostTransaction(debit −x, credit +x)
     L->>L: assert Σ amounts = 0
     L-->>P: POSTED
-    P->>DB: status COMPLETED
+    P->>DB: status COMPLETED + payment.completed event<br/>(one transaction)
     P-->>G: COMPLETED
     G-->>C: 201 Created
     DB-->>K: each service's outbox poller publishes its own events<br/>(payment.events · account.events · ledger.events)
@@ -230,14 +231,26 @@ sequenceDiagram
     rect rgba(248,113,113,0.12)
     Note over P,L: Any step fails or times out → compensate completed steps in reverse
     P->>L: ReverseTransaction (counter-entries, never deletes)
-    P->>A: ReverseDebit / ReleaseFunds
-    P->>DB: FAILED → COMPENSATING → COMPENSATED
+    P->>A: ReverseCredit (destination)
+    P->>A: ReverseDebit / ReleaseFunds (source)
+    P->>DB: FAILED → COMPENSATING → COMPENSATED<br/>+ payment.compensated event (one transaction)
     end
 ```
 
+| # | Step | Forward action | Compensation (run in reverse order) |
+|:-:|:---|:---|:---|
+| 1 | `VALIDATE` | Amount > 0, distinct accounts, valid currency | none |
+| 2 | `HOLD` | `HoldFunds` on the source, under a row lock | `ReleaseFunds` |
+| 3 | `DEBIT` | `DebitAccount` captures the hold and debits the source | `ReverseDebit` |
+| 4 | `CREDIT` | `CreditAccount` on the destination | `ReverseCredit` |
+| 5 | `LEDGER` | `PostTransaction`: balanced debit and credit legs | `ReverseTransaction` (counter-entries) |
+| 6 | `CONFIRM` | Mark `COMPLETED` and write `payment.completed` | none |
+
+Only steps that **completed** are compensated. A step that failed never took effect, so there is nothing to undo.
+
 ### Payment state machine
 
-Implemented with **Spring Statemachine**. Illegal transitions are rejected (`INVALID_TRANSITION`, HTTP 422 / gRPC `FAILED_PRECONDITION`), so a payment can never jump from `HOLDING` to `COMPLETED`.
+Implemented with **Spring Statemachine**. Illegal transitions are rejected (`INVALID_TRANSITION`, HTTP 422 / gRPC `FAILED_PRECONDITION`), so a payment can never jump from `HOLDING` to `COMPLETED`. The single `CREDITING` state spans both the destination credit and the ledger post; the `LEDGER` step is the one that fires `CREDIT` and leaves it.
 
 ```mermaid
 stateDiagram-v2
@@ -271,7 +284,7 @@ UPDATE payments
 -- 0 rows updated → another worker (or the live orchestrator) owns it → back off
 ```
 
-Completed steps are skipped on resume (`StepStatus.COMPLETED`). Downstream calls carry deterministic idempotency keys, so a replayed step is a no-op.
+Completed steps are skipped on resume (`StepStatus.COMPLETED`), and each forward call is safe to replay: the debit is a no-op once its hold is `CAPTURED`, the destination credit is recorded per payment in `payment_credits` (so it can apply once and reverse once), and the ledger post is keyed by the payment's idempotency key. `ReverseCredit` refuses to push a balance negative: if the credited funds were already spent it fails loudly, the saga raises a `saga.compensation.failed` event, and the payment is flagged for manual follow-up instead of silently losing money.
 
 ---
 
@@ -298,6 +311,7 @@ Every amount is a `BIGINT` in minor units (paise or cents) with `CHECK (amount >
 ```mermaid
 erDiagram
     ACCOUNTS ||--o{ HOLDS : "reserves"
+    ACCOUNTS ||--o{ PAYMENT_CREDITS : "receives"
     PAYMENTS ||--|{ SAGA_STEPS : "orchestrates"
     PAYMENTS ||..o| LEDGER_TRANSACTIONS : "settles as"
     LEDGER_TRANSACTIONS ||--|{ LEDGER_ENTRIES : "Σ amount = 0"
@@ -319,6 +333,12 @@ erDiagram
         enum status "ACTIVE | CAPTURED | RELEASED | EXPIRED"
         timestamptz expires_at "partial index WHERE ACTIVE"
     }
+    PAYMENT_CREDITS {
+        uuid payment_id PK "one credit per payment"
+        uuid account_id FK
+        bigint amount "CHECK > 0"
+        enum status "APPLIED | REVERSED"
+    }
     PAYMENTS {
         uuid id PK
         varchar idempotency_key UK
@@ -331,7 +351,7 @@ erDiagram
     }
     SAGA_STEPS {
         uuid payment_id FK
-        enum step_name "VALIDATE | HOLD | DEBIT | CREDIT | CONFIRM"
+        enum step_name "VALIDATE | HOLD | DEBIT | CREDIT | LEDGER | CONFIRM"
         int step_order
         enum status "PENDING · EXECUTING · COMPLETED · FAILED · COMPENSATING · COMPENSATED"
         int version
@@ -379,6 +399,16 @@ flowchart LR
 - **Horizontally safe.** `SKIP LOCKED` lets N pollers split the backlog without coordination.
 - **Ordered per aggregate.** Partition key = aggregate id, so one payment's events stay in FIFO order.
 - **At-least-once, on purpose.** A crash between publish and setting `published_at` re-sends the event. Consumers deduplicate, which is cheaper and more available than XA between Postgres and Kafka.
+
+Every service writes its own outbox rows, and the poller routes them to `<aggregate>.events`:
+
+| Topic | Events |
+|:---|:---|
+| `payment.events` | `saga.start` · `payment.completed` · `payment.compensated` · `saga.compensation.failed` |
+| `account.events` | `AccountCreated` · `FundsHeld` · `FundsReleased` · `AccountDebited` · `DebitReversed` · `AccountCredited` · `CreditReversed` |
+| `ledger.events` | `LedgerTransactionPosted` · `LedgerTransactionReversed` |
+
+The terminal payment events are written in the **same transaction** as the status change, so a consumer never sees `payment.completed` for a payment that rolled back.
 
 ### Continuous reconciliation
 
@@ -457,7 +487,7 @@ cd payflow-payment && mvn dependency:build-classpath -Dmdep.outputFile=cp.txt -D
 
 ## 🧪 Testing
 
-**67 test classes and 416 `@Test` methods** across unit, slice, Postgres integration, gRPC in-process, concurrency/chaos and end-to-end suites.
+**67 test classes and 431 `@Test` methods** across unit, slice, Postgres integration, gRPC in-process, concurrency/chaos and end-to-end suites.
 
 <p align="center"><img src="docs/assets/test-run.svg" alt="Test run output" width="96%"></p>
 
@@ -557,7 +587,7 @@ curl -s -X POST localhost:8080/admin/dlq/1/reprocess -H "Authorization: Bearer $
 | Service | RPCs |
 |:---|:---|
 | `PaymentService` | `CreatePayment` · `GetPayment` |
-| `AccountService` | `CreateAccount` · `GetAccount` · `HoldFunds` · `ReleaseFunds` · `DebitAccount` · `ReverseDebit` |
+| `AccountService` | `CreateAccount` · `GetAccount` · `HoldFunds` · `ReleaseFunds` · `DebitAccount` · `ReverseDebit` · `CreditAccount` · `ReverseCredit` |
 | `LedgerService` | `PostTransaction` · `ReverseTransaction` · `GetEntries` · `GetBalanceAtTime` |
 
 </details>
@@ -645,8 +675,9 @@ Saga steps spend almost all their time blocked on gRPC and JDBC. `Executors.newV
 
 ## 🗺 Roadmap
 
-- [ ] **Credit the destination account.** The ledger records both legs, but only the source account balance changes today. `AccountService.creditAccount` exists and needs a `CreditAccount` gRPC, a saga step and a compensation path
-- [ ] Publish `payment.completed` / `payment.compensated` events from the saga (the payment outbox only emits `saga.start` today, so the notification service sees "initiated" but never "completed")
+- [ ] Make `ReverseDebit` idempotent. It credits the source on every call and never marks the hold as reversed, so a compensation retry after a lost response could refund twice (`ReverseCredit` and `ReleaseFunds` already are idempotent)
+- [ ] Reconcile account balances against ledger sums (the reconciler checks payments ↔ ledger ↔ outbox today, not account balances)
+- [ ] Publish `payment.failed` separately from `payment.compensated` so consumers can tell a rejected payment from a rolled-back one
 - [ ] Cache or pool Spring Statemachine instances (the 88 µs hot spot above)
 - [ ] Testcontainers for the whole stack in CI
 - [ ] Multi-currency payments with FX legs in the ledger
