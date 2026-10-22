@@ -1,74 +1,622 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" font-family="'SF Mono','JetBrains Mono','Fira Code',Menlo,Consolas,monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1020"/>
-      <stop offset="0.55" stop-color="#101a36"/>
-      <stop offset="1" stop-color="#0a2a2f"/>
+    <!-- Background Canvas Deep Space Gradients -->
+    <linearGradient id="bg-canvas" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#040713"/>
+      <stop offset="38%" stop-color="#080e24"/>
+      <stop offset="72%" stop-color="#061322"/>
+      <stop offset="100%" stop-color="#030812"/>
     </linearGradient>
-    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#7dd3fc"/>
-      <stop offset="0.5" stop-color="#a78bfa"/>
-      <stop offset="1" stop-color="#34d399"/>
+
+    <!-- Ambient Breathing Radial Lights -->
+    <radialGradient id="aurora-cyan" cx="16%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#0284c7" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#040713" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="aurora-violet" cx="68%" cy="28%" r="46%">
+      <stop offset="0%" stop-color="#9333ea" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#040713" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="aurora-emerald" cx="86%" cy="80%" r="38%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#047857" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#040713" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Waveform Area Gradient -->
+    <linearGradient id="wave-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
     </linearGradient>
-    <linearGradient id="wire" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#38bdf8" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+
+    <!-- Animated Shimmer Gradient for PayFlow Logo -->
+    <linearGradient id="title-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8">
+        <animate attributeName="stop-color" values="#38bdf8;#a78bfa;#34d399;#38bdf8" dur="7s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="30%" stop-color="#818cf8">
+        <animate attributeName="stop-color" values="#818cf8;#c084fc;#38bdf8;#818cf8" dur="7s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="65%" stop-color="#c084fc">
+        <animate attributeName="stop-color" values="#c084fc;#34d399;#818cf8;#c084fc" dur="7s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#34d399">
+        <animate attributeName="stop-color" values="#34d399;#38bdf8;#c084fc;#34d399" dur="7s" repeatCount="indefinite"/>
+      </stop>
     </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#1e293b" stroke-width="1"/>
-    </pattern>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="6" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+
+    <!-- Border Beam Multi-Stop Gradient -->
+    <linearGradient id="border-beam-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="25%" stop-color="#c084fc"/>
+      <stop offset="50%" stop-color="#34d399"/>
+      <stop offset="75%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+
+    <!-- Glass Cards Gradients -->
+    <linearGradient id="glass-card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#1e293b" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <linearGradient id="glass-badge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#192339" stop-opacity="0.7"/>
+    </linearGradient>
+
+    <linearGradient id="card-edge-glow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="card-edge-glow-green" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Glow Filters -->
+    <filter id="glow-cyan" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+
+    <filter id="glow-violet" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <filter id="glow-emerald" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <filter id="glow-amber" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <filter id="glow-strong" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="12" result="blur1"/>
+      <feGaussianBlur stdDeviation="5" result="blur2"/>
+      <feMerge><feMergeNode in="blur1"/><feMergeNode in="blur2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Tech Cyber Grid Pattern -->
+    <pattern id="tech-grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M 38 0 L 0 0 0 38" fill="none" stroke="#1e293b" stroke-width="0.75" stroke-opacity="0.4"/>
+      <circle cx="38" cy="38" r="0.9" fill="#38bdf8" fill-opacity="0.3"/>
+    </pattern>
+
+    <!-- Data Bus Stream Gradients -->
+    <linearGradient id="wire-cyan-violet" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <linearGradient id="wire-violet-blue" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="wire-violet-emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="wire-blue-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="wire-emerald-gold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1280" height="400" rx="20" fill="url(#bg)"/>
-  <rect width="1280" height="400" rx="20" fill="url(#grid)" opacity="0.55"/>
+  <style>
+    .font-sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .font-mono { font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace; }
+  </style>
 
-  <!-- service mesh on the right -->
-  <g transform="translate(830,60)">
-    <g stroke="#334155" stroke-width="1.5" fill="none">
-      <path d="M60 140 L200 50"/><path d="M60 140 L200 140"/><path d="M60 140 L200 230"/>
-      <path d="M200 50 L340 140"/><path d="M200 140 L340 140"/><path d="M200 230 L340 140"/>
-      <path d="M200 50 L200 140"/><path d="M200 140 L200 230"/>
+  <!-- Base Canvas Background -->
+  <rect x="4" y="4" width="1272" height="432" rx="22" fill="url(#bg-canvas)"/>
+
+  <!-- Breathing Ambient Aurora Lights -->
+  <circle cx="210" cy="110" r="290" fill="url(#aurora-cyan)">
+    <animate attributeName="opacity" values="0.6;0.95;0.6" dur="6s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="890" cy="120" r="330" fill="url(#aurora-violet)">
+    <animate attributeName="opacity" values="0.7;1;0.7" dur="7.5s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1130" cy="340" r="270" fill="url(#aurora-emerald)">
+    <animate attributeName="opacity" values="0.5;0.85;0.5" dur="5.5s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Technical Cyber Grid Overlay -->
+  <rect x="4" y="4" width="1272" height="432" rx="22" fill="url(#tech-grid)"/>
+
+  <!-- Outer Structural Border -->
+  <rect x="4" y="4" width="1272" height="432" rx="22" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-opacity="0.8"/>
+
+  <!-- Dynamic Animated Border Beam -->
+  <rect x="4" y="4" width="1272" height="432" rx="22" fill="none" stroke="url(#border-beam-grad)" stroke-width="2.5" stroke-dasharray="180 3240" stroke-linecap="round" filter="url(#glow-cyan)">
+    <animate attributeName="stroke-dashoffset" from="0" to="-3420" dur="6.5s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Top Geometric Ambient Accent Glyphs -->
+  <g opacity="0.35" stroke="#38bdf8" stroke-width="0.8" fill="none">
+    <polygon points="585,16 595,22 595,34 585,40 575,34 575,22"/>
+    <polygon points="619,20 625,24 625,32 619,36 613,32 613,24"/>
+    <line x1="595" y1="28" x2="613" y2="28"/>
+    <circle cx="625" cy="28" r="1.5" fill="#38bdf8"/>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- LEFT COLUMN: BRAND HERO, VALUE PROPOSITION & TECH METRICS                -->
+  <!-- ========================================================================= -->
+  <g transform="translate(56, 40)">
+
+    <!-- Status Pill: Clean Separate Dual Badges -->
+    <g>
+      <rect width="194" height="28" rx="14" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5"/>
+      <!-- Glowing Green Live Indicator -->
+      <circle cx="16" cy="14" r="3.5" fill="#10b981" filter="url(#glow-emerald)"/>
+      <circle cx="16" cy="14" r="7" stroke="#10b981" stroke-width="1.2" fill="none" opacity="0.8">
+        <animate attributeName="r" values="3.5;9.5" dur="1.8s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite"/>
+      </circle>
+      <text x="30" y="17.5" fill="#38bdf8" class="font-mono" font-size="9.5" font-weight="700" letter-spacing="1">DISTRIBUTED SAGA</text>
     </g>
-    <path d="M60 140 L200 140 L340 140" stroke="url(#wire)" stroke-width="3" fill="none">
-      <animate attributeName="stroke-dasharray" values="0,600;600,0" dur="2.4s" repeatCount="indefinite"/>
+
+    <!-- Version Badge Pill -->
+    <g transform="translate(202, 0)">
+      <rect width="66" height="28" rx="14" fill="#0f172a" fill-opacity="0.9" stroke="#10b981" stroke-width="1" stroke-opacity="0.5"/>
+      <circle cx="13" cy="14" r="3" fill="#10b981"/>
+      <text x="36" y="17.5" fill="#34d399" class="font-mono" font-size="9.5" font-weight="800">v2.4</text>
+    </g>
+
+    <!-- Main Hero Logo: PayFlow -->
+    <g transform="translate(0, 86)">
+      <!-- Radiant Drop Glow behind title -->
+      <text x="0" y="0" class="font-sans" font-size="84" font-weight="900" fill="url(#title-gradient)" letter-spacing="-2.8" filter="url(#glow-strong)" opacity="0.45">PayFlow</text>
+      <!-- Foreground Crisp Vector Title -->
+      <text x="0" y="0" class="font-sans" font-size="84" font-weight="900" fill="url(#title-gradient)" letter-spacing="-2.8">PayFlow</text>
+      
+      <!-- Flow Wave Spark Glyph -->
+      <g transform="translate(364, -60)">
+        <path d="M 0 26 C 18 6, 32 46, 50 26 C 36 46, 18 6, 0 26 Z" fill="url(#title-gradient)" filter="url(#glow-cyan)">
+          <animateTransform attributeName="transform" type="rotate" values="0 25 26; 360 25 26" dur="14s" repeatCount="indefinite"/>
+        </path>
+        <circle cx="25" cy="26" r="3.5" fill="#38bdf8" filter="url(#glow-cyan)">
+          <animate attributeName="r" values="3;5;3" dur="2s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+    </g>
+
+    <!-- Value Proposition Taglines -->
+    <g transform="translate(2, 122)">
+      <text x="0" y="0" class="font-sans" font-size="20" font-weight="700" fill="#f8fafc" letter-spacing="-0.3">
+        High-Throughput Financial State Machine
+      </text>
+      <text x="0" y="26" class="font-sans" font-size="14.5" font-weight="400" fill="#94a3b8">
+        Guaranteed zero phantom debits via two-phase holds,
+      </text>
+      <text x="0" y="47" class="font-sans" font-size="14.5" font-weight="400" fill="#94a3b8">
+        crash-resilient sagas, and immutable double-entry ledger.
+      </text>
+    </g>
+
+    <!-- Engineering Guarantees Badges (Row 1) -->
+    <g transform="translate(0, 202)">
+      <!-- Badge 1: 2-Phase Fund Holds -->
+      <g>
+        <rect width="162" height="26" rx="6" fill="url(#glass-badge)" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.45"/>
+        <circle cx="12" cy="13" r="3" fill="#38bdf8"/>
+        <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#bae6fd">2-Phase Fund Holds</text>
+      </g>
+
+      <!-- Badge 2: Double-Entry (Σ=0) -->
+      <g transform="translate(170, 0)">
+        <rect width="180" height="26" rx="6" fill="url(#glass-badge)" stroke="#10b981" stroke-width="1" stroke-opacity="0.45"/>
+        <circle cx="12" cy="13" r="3" fill="#10b981"/>
+        <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#a7f3d0">Double-Entry (Σ=0)</text>
+      </g>
+
+      <!-- Badge 3: Transactional Outbox -->
+      <g transform="translate(358, 0)">
+        <rect width="168" height="26" rx="6" fill="url(#glass-badge)" stroke="#c084fc" stroke-width="1" stroke-opacity="0.45"/>
+        <circle cx="12" cy="13" r="3" fill="#c084fc"/>
+        <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#e9d5ff">Transactional Outbox</text>
+      </g>
+
+      <!-- Row 2 -->
+      <g transform="translate(0, 34)">
+        <!-- Badge 4: Saga Rollbacks -->
+        <rect width="142" height="26" rx="6" fill="url(#glass-badge)" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.45"/>
+        <circle cx="12" cy="13" r="3" fill="#fbbf24"/>
+        <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#fde68a">Saga Rollbacks</text>
+
+        <!-- Badge 5: SELECT FOR UPDATE -->
+        <g transform="translate(150, 0)">
+          <rect width="158" height="26" rx="6" fill="url(#glass-badge)" stroke="#60a5fa" stroke-width="1" stroke-opacity="0.45"/>
+          <circle cx="12" cy="13" r="3" fill="#60a5fa"/>
+          <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#bfdbfe">SELECT FOR UPDATE</text>
+        </g>
+
+        <!-- Badge 6: Zero Phantom Debits -->
+        <g transform="translate(316, 0)">
+          <rect width="210" height="26" rx="6" fill="url(#glass-badge)" stroke="#34d399" stroke-width="1" stroke-opacity="0.45"/>
+          <circle cx="12" cy="13" r="3" fill="#34d399"/>
+          <text x="22" y="17" class="font-mono" font-size="10.5" font-weight="600" fill="#6ee7b7">Zero Phantom Debits ✓</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Tech Ecosystem Pills (Java 21, Spring Boot, gRPC, Kafka, Postgres, Redis) -->
+    <g transform="translate(0, 292)">
+      <rect width="78" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#f97316" stroke-width="0.9"/>
+      <circle cx="10" cy="12" r="3" fill="#f97316"/>
+      <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#fed7aa">Java 21</text>
+
+      <g transform="translate(86, 0)">
+        <rect width="98" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#22c55e" stroke-width="0.9"/>
+        <circle cx="10" cy="12" r="3" fill="#22c55e"/>
+        <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#bbf7d0">Spring Boot</text>
+      </g>
+
+      <g transform="translate(192, 0)">
+        <rect width="66" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#38bdf8" stroke-width="0.9"/>
+        <circle cx="10" cy="12" r="3" fill="#38bdf8"/>
+        <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#bae6fd">gRPC</text>
+      </g>
+
+      <g transform="translate(266, 0)">
+        <rect width="72" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#e2e8f0" stroke-width="0.9"/>
+        <circle cx="10" cy="12" r="3" fill="#e2e8f0"/>
+        <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#f1f5f9">Kafka</text>
+      </g>
+
+      <g transform="translate(346, 0)">
+        <rect width="96" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#60a5fa" stroke-width="0.9"/>
+        <circle cx="10" cy="12" r="3" fill="#60a5fa"/>
+        <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#bfdbfe">Postgres 16</text>
+      </g>
+
+      <g transform="translate(450, 0)">
+        <rect width="68" height="24" rx="12" fill="#1e293b" fill-opacity="0.75" stroke="#ef4444" stroke-width="0.9"/>
+        <circle cx="10" cy="12" r="3" fill="#ef4444"/>
+        <text x="18" y="16" class="font-sans" font-size="10" font-weight="600" fill="#fecaca">Redis 7</text>
+      </g>
+    </g>
+
+    <!-- Invariant Formula Bar -->
+    <g transform="translate(0, 338)">
+      <text x="0" y="0" class="font-mono" font-size="11" fill="#64748b" letter-spacing="0.4">
+        Σ debits + Σ credits = 0   ·   FOR UPDATE SKIP LOCKED   ·   Virtual Threads (Loom)
+      </text>
+    </g>
+  </g>
+
+  <!-- Vertical Futuristic Grid Divider -->
+  <g transform="translate(595, 36)">
+    <line x1="0" y1="0" x2="0" y2="368" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.6"/>
+    <circle cx="0" cy="184" r="3" fill="#38bdf8" opacity="0.8">
+      <animate attributeName="cy" values="16;352;16" dur="9s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- RIGHT COLUMN: INTERACTIVE PAYMENT TOPOLOGY & SAGA PIPELINE               -->
+  <!-- ========================================================================= -->
+
+  <!-- Top Topology Legend -->
+  <g transform="translate(640, 24)">
+    <text x="0" y="0" class="font-mono" font-size="9" font-weight="700" fill="#64748b" letter-spacing="1.5">
+      TOPOLOGY // DISTRIBUTED SAGA PROTOCOL (gRPC + KAFKA OUTBOX)
+    </text>
+  </g>
+
+  <!-- FIBER-OPTIC DATA BUS PATHS (Curved Connections) -->
+  <g fill="none">
+    <!-- Path 1: Gateway -> Saga Orchestrator -->
+    <path id="path-gw-saga" d="M 685 140 L 805 140" stroke="#1e293b" stroke-width="2.5"/>
+    <path d="M 685 140 L 805 140" stroke="url(#wire-cyan-violet)" stroke-width="2.5" stroke-dasharray="14 36" stroke-linecap="round">
+      <animate attributeName="stroke-dashoffset" from="50" to="0" dur="1s" repeatCount="indefinite"/>
     </path>
-    <g font-size="11" text-anchor="middle" font-weight="600">
-      <circle cx="60" cy="140" r="30" fill="#0f172a" stroke="#38bdf8" stroke-width="2" filter="url(#glow)"/>
-      <text x="60" y="144" fill="#7dd3fc">GATEWAY</text>
-      <circle cx="200" cy="50" r="30" fill="#0f172a" stroke="#a78bfa" stroke-width="2"/>
-      <text x="200" y="54" fill="#c4b5fd">ACCOUNT</text>
-      <circle cx="200" cy="140" r="30" fill="#0f172a" stroke="#f472b6" stroke-width="2" filter="url(#glow)"/>
-      <text x="200" y="144" fill="#f9a8d4">PAYMENT</text>
-      <circle cx="200" cy="230" r="30" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
-      <text x="200" y="234" fill="#fcd34d">LEDGER</text>
-      <circle cx="340" cy="140" r="30" fill="#0f172a" stroke="#34d399" stroke-width="2" filter="url(#glow)"/>
-      <text x="340" y="144" fill="#6ee7b7">KAFKA</text>
+
+    <!-- Path 2: Saga Orchestrator -> Account Service (2-Phase Holds) -->
+    <path id="path-saga-acc" d="M 870 120 C 915 90, 955 68, 1005 64" stroke="#1e293b" stroke-width="2.5"/>
+    <path d="M 870 120 C 915 90, 955 68, 1005 64" stroke="url(#wire-violet-blue)" stroke-width="2.5" stroke-dasharray="14 36" stroke-linecap="round">
+      <animate attributeName="stroke-dashoffset" from="50" to="0" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+
+    <!-- Path 3: Saga Orchestrator -> Immutable Ledger (Σ=0) -->
+    <path id="path-saga-ledg" d="M 870 160 C 915 190, 955 212, 1005 216" stroke="#1e293b" stroke-width="2.5"/>
+    <path d="M 870 160 C 915 190, 955 212, 1005 216" stroke="url(#wire-violet-emerald)" stroke-width="2.5" stroke-dasharray="14 36" stroke-linecap="round">
+      <animate attributeName="stroke-dashoffset" from="50" to="0" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+
+    <!-- Path 4: Account Service -> Kafka Event Bus (Outbox) -->
+    <path id="path-acc-kafka" d="M 1065 64 C 1115 68, 1145 100, 1175 120" stroke="#1e293b" stroke-width="2.5"/>
+    <path d="M 1065 64 C 1115 68, 1145 100, 1175 120" stroke="url(#wire-blue-gold)" stroke-width="2.5" stroke-dasharray="14 36" stroke-linecap="round">
+      <animate attributeName="stroke-dashoffset" from="50" to="0" dur="1.1s" repeatCount="indefinite"/>
+    </path>
+
+    <!-- Path 5: Immutable Ledger -> Kafka Event Bus (Outbox) -->
+    <path id="path-ledg-kafka" d="M 1065 216 C 1115 212, 1145 180, 1175 160" stroke="#1e293b" stroke-width="2.5"/>
+    <path d="M 1065 216 C 1115 212, 1145 180, 1175 160" stroke="url(#wire-emerald-gold)" stroke-width="2.5" stroke-dasharray="14 36" stroke-linecap="round">
+      <animate attributeName="stroke-dashoffset" from="50" to="0" dur="1.1s" repeatCount="indefinite"/>
+    </path>
+  </g>
+
+  <!-- PROTOCOL BUS LABELS (Legible Micro-Capsules along the wires) -->
+  <g class="font-mono" font-size="8.5" text-anchor="middle">
+    <!-- gRPC Edge -->
+    <rect x="716" y="123" width="58" height="15" rx="7.5" fill="#0b1329" fill-opacity="0.9" stroke="#38bdf8" stroke-width="0.7"/>
+    <text x="745" y="133.5" fill="#7dd3fc" font-weight="700">gRPC CALL</text>
+
+    <!-- Hold Reserve -->
+    <rect x="912" y="78" width="68" height="15" rx="7.5" fill="#0b1329" fill-opacity="0.9" stroke="#60a5fa" stroke-width="0.7"/>
+    <text x="946" y="88.5" fill="#93c5fd" font-weight="700">HOLD RESERVE</text>
+
+    <!-- Journal Σ=0 -->
+    <rect x="912" y="196" width="68" height="15" rx="7.5" fill="#0b1329" fill-opacity="0.9" stroke="#10b981" stroke-width="0.7"/>
+    <text x="946" y="206.5" fill="#6ee7b7" font-weight="700">JOURNAL Σ=0</text>
+
+    <!-- Outbox Evt Upper -->
+    <rect x="1098" y="78" width="64" height="15" rx="7.5" fill="#0b1329" fill-opacity="0.9" stroke="#fbbf24" stroke-width="0.7"/>
+    <text x="1130" y="88.5" fill="#fde68a" font-weight="700">OUTBOX EVT</text>
+
+    <!-- Outbox Evt Lower -->
+    <rect x="1098" y="196" width="64" height="15" rx="7.5" fill="#0b1329" fill-opacity="0.9" stroke="#34d399" stroke-width="0.7"/>
+    <text x="1130" y="206.5" fill="#a7f3d0" font-weight="700">OUTBOX EVT</text>
+  </g>
+
+  <!-- INTERACTIVE HIGH-SPEED DATA PACKETS (<animateMotion>) -->
+  <g>
+    <!-- Packet 1: HTTP/gRPC Payment Request to Gateway -> Saga Core -->
+    <g>
+      <circle r="4.5" fill="#38bdf8" filter="url(#glow-cyan)">
+        <animateMotion path="M 685 140 L 805 140" dur="1.2s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="2" fill="#ffffff">
+        <animateMotion path="M 685 140 L 805 140" dur="1.2s" repeatCount="indefinite"/>
+      </circle>
     </g>
-    <g font-size="10" fill="#64748b" text-anchor="middle">
-      <text x="130" y="88">gRPC</text><text x="130" y="200">gRPC</text><text x="270" y="132">outbox</text>
+
+    <!-- Packet 2: Fund Reservation Hold from Saga Core -> Accounts -->
+    <g>
+      <circle r="4.5" fill="#818cf8" filter="url(#glow-violet)">
+        <animateMotion path="M 870 120 C 915 90, 955 68, 1005 64" dur="1.5s" begin="0.35s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="2" fill="#ffffff">
+        <animateMotion path="M 870 120 C 915 90, 955 68, 1005 64" dur="1.5s" begin="0.35s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Packet 3: Double-Entry Journal Entry from Saga Core -> Ledger -->
+    <g>
+      <circle r="5" fill="#34d399" filter="url(#glow-emerald)">
+        <animateMotion path="M 870 160 C 915 190, 955 212, 1005 216" dur="1.5s" begin="0.55s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="2" fill="#ffffff">
+        <animateMotion path="M 870 160 C 915 190, 955 212, 1005 216" dur="1.5s" begin="0.55s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Packet 4: Account Hold Committed -> Kafka Outbox -->
+    <g>
+      <circle r="4.5" fill="#fbbf24" filter="url(#glow-amber)">
+        <animateMotion path="M 1065 64 C 1115 68, 1145 100, 1175 120" dur="1.4s" begin="0.85s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="2" fill="#ffffff">
+        <animateMotion path="M 1065 64 C 1115 68, 1145 100, 1175 120" dur="1.4s" begin="0.85s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Packet 5: Ledger Invariant Verified -> Kafka Outbox -->
+    <g>
+      <circle r="4.5" fill="#34d399" filter="url(#glow-emerald)">
+        <animateMotion path="M 1065 216 C 1115 212, 1145 180, 1175 160" dur="1.4s" begin="1.05s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="2" fill="#ffffff">
+        <animateMotion path="M 1065 216 C 1115 212, 1145 180, 1175 160" dur="1.4s" begin="1.05s" repeatCount="indefinite"/>
+      </circle>
     </g>
   </g>
 
-  <!-- title -->
-  <g transform="translate(70,0)">
-    <text x="0" y="92" font-size="15" fill="#38bdf8" letter-spacing="4">DISTRIBUTED · PAYMENTS · ENGINE</text>
-    <text x="-4" y="178" font-size="88" font-weight="800" fill="url(#title)" font-family="'Inter','SF Pro Display','Segoe UI',Helvetica,Arial,sans-serif" letter-spacing="-2">PayFlow</text>
-    <text x="0" y="222" font-size="20" fill="#cbd5e1" font-family="'Inter','Segoe UI',Helvetica,Arial,sans-serif">Saga-orchestrated money movement on an immutable</text>
-    <text x="0" y="250" font-size="20" fill="#cbd5e1" font-family="'Inter','Segoe UI',Helvetica,Arial,sans-serif">double-entry ledger. No lost events, no phantom debits.</text>
+  <!-- ========================================================================= -->
+  <!-- DISTRIBUTED MICROSERVICE NODES                                            -->
+  <!-- ========================================================================= -->
 
-    <g font-size="13" font-weight="600" transform="translate(0,290)">
-      <rect width="96" height="30" rx="15" fill="#1e293b" stroke="#f97316"/><text x="48" y="20" fill="#fdba74" text-anchor="middle">Java 21</text>
-      <rect x="106" width="128" height="30" rx="15" fill="#1e293b" stroke="#22c55e"/><text x="170" y="20" fill="#86efac" text-anchor="middle">Spring Boot 3</text>
-      <rect x="244" width="70" height="30" rx="15" fill="#1e293b" stroke="#38bdf8"/><text x="279" y="20" fill="#7dd3fc" text-anchor="middle">gRPC</text>
-      <rect x="324" width="78" height="30" rx="15" fill="#1e293b" stroke="#e2e8f0"/><text x="363" y="20" fill="#f1f5f9" text-anchor="middle">Kafka</text>
-      <rect x="412" width="112" height="30" rx="15" fill="#1e293b" stroke="#60a5fa"/><text x="468" y="20" fill="#93c5fd" text-anchor="middle">PostgreSQL</text>
-      <rect x="534" width="76" height="30" rx="15" fill="#1e293b" stroke="#f87171"/><text x="572" y="20" fill="#fca5a5" text-anchor="middle">Redis</text>
-    </g>
-    <text x="0" y="362" font-size="13" fill="#64748b">Σ debits + Σ credits = 0   ·   SELECT … FOR UPDATE SKIP LOCKED   ·   at-least-once, idempotent everywhere</text>
+  <!-- NODE 1: API GATEWAY (Client Edge) at (660, 140) -->
+  <g transform="translate(660, 140)">
+    <!-- Expanding Sonar Ping Wave -->
+    <circle cx="0" cy="0" r="28" stroke="#38bdf8" stroke-width="1.2" fill="none" opacity="0.8">
+      <animate attributeName="r" values="25;45" dur="2.4s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.8;0" dur="2.4s" repeatCount="indefinite"/>
+    </circle>
+    <!-- Base Node Body -->
+    <circle cx="0" cy="0" r="25" fill="#0f172a" stroke="#38bdf8" stroke-width="2" filter="url(#glow-cyan)"/>
+    <!-- Icon Glyph -->
+    <path d="M -8 -4 L 0 -11 L 8 -4 L 8 8 L -8 8 Z" fill="none" stroke="#38bdf8" stroke-width="1.6"/>
+    <circle cx="0" cy="2" r="2.5" fill="#38bdf8"/>
+    <!-- Node Label & Microbadge -->
+    <text x="0" y="40" class="font-mono" font-size="10.5" font-weight="700" fill="#7dd3fc" text-anchor="middle">GATEWAY</text>
+    <rect x="-30" y="46" width="60" height="14" rx="7" fill="#1e293b" fill-opacity="0.85"/>
+    <text x="0" y="56.5" class="font-mono" font-size="8" font-weight="600" fill="#94a3b8" text-anchor="middle">RATE LIMIT</text>
   </g>
+
+  <!-- NODE 2: SAGA ORCHESTRATOR (The Core Brain) at (838, 140) -->
+  <g transform="translate(838, 140)">
+    <!-- Double Expanding Sonar Pulse -->
+    <circle cx="0" cy="0" r="34" stroke="#c084fc" stroke-width="1.5" fill="none" opacity="0.8">
+      <animate attributeName="r" values="30;54" dur="2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.9;0" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="0" cy="0" r="34" stroke="#818cf8" stroke-width="1" fill="none" opacity="0.6">
+      <animate attributeName="r" values="30;48" dur="2s" begin="0.7s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.7;0" dur="2s" begin="0.7s" repeatCount="indefinite"/>
+    </circle>
+    <!-- Base Node Body -->
+    <circle cx="0" cy="0" r="30" fill="#111827" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-violet)"/>
+    <!-- Rotating Ring -->
+    <circle cx="0" cy="0" r="19" stroke="#818cf8" stroke-width="1" stroke-dasharray="5 5" fill="none">
+      <animateTransform attributeName="transform" type="rotate" values="0;360" dur="9s" repeatCount="indefinite"/>
+    </circle>
+    <!-- Central Engine Triangle Glyph -->
+    <polygon points="0,-9 8,6 -8,6" fill="#c084fc" opacity="0.9"/>
+    <circle cx="0" cy="0" r="2.8" fill="#ffffff"/>
+    <!-- Node Label & Microbadge -->
+    <text x="0" y="46" class="font-mono" font-size="11" font-weight="800" fill="#e9d5ff" text-anchor="middle">SAGA ENGINE</text>
+    <rect x="-36" y="52" width="72" height="15" rx="7.5" fill="#1e293b" fill-opacity="0.9" stroke="#a855f7" stroke-width="0.7"/>
+    <text x="0" y="63" class="font-mono" font-size="8" font-weight="700" fill="#d8b4fe" text-anchor="middle">STATE MACHINE</text>
+  </g>
+
+  <!-- NODE 3: ACCOUNT SERVICE (Two-Phase Balance Holds) at (1035, 64) -->
+  <g transform="translate(1035, 64)">
+    <circle cx="0" cy="0" r="26" stroke="#60a5fa" stroke-width="1.2" fill="none" opacity="0.8">
+      <animate attributeName="r" values="24;42" dur="2.2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.8;0" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="0" cy="0" r="25" fill="#0f172a" stroke="#60a5fa" stroke-width="2" filter="url(#glow-cyan)"/>
+    <!-- Vault / Safe Lock Glyph -->
+    <rect x="-8" y="-6" width="16" height="13" rx="2" fill="none" stroke="#60a5fa" stroke-width="1.5"/>
+    <path d="M -4 -6 A 4 4 0 0 1 4 -6" fill="none" stroke="#60a5fa" stroke-width="1.5"/>
+    <circle cx="0" cy="0.5" r="1.5" fill="#60a5fa"/>
+    <!-- Labels -->
+    <text x="0" y="39" class="font-mono" font-size="10.5" font-weight="700" fill="#93c5fd" text-anchor="middle">ACCOUNTS</text>
+    <rect x="-32" y="45" width="64" height="14" rx="7" fill="#1e293b" fill-opacity="0.85"/>
+    <text x="0" y="55.5" class="font-mono" font-size="8" font-weight="600" fill="#60a5fa" text-anchor="middle">2-PHASE HOLD</text>
+  </g>
+
+  <!-- NODE 4: DOUBLE-ENTRY LEDGER (Immutable Bookkeeping) at (1035, 216) -->
+  <g transform="translate(1035, 216)">
+    <circle cx="0" cy="0" r="26" stroke="#34d399" stroke-width="1.2" fill="none" opacity="0.8">
+      <animate attributeName="r" values="24;42" dur="2.2s" begin="0.5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.8;0" dur="2.2s" begin="0.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="0" cy="0" r="25" fill="#0f172a" stroke="#34d399" stroke-width="2" filter="url(#glow-emerald)"/>
+    <!-- Balance Scale / Ledger Book Glyph -->
+    <path d="M 0 -8 L 0 8 M -7 -3 L 7 -3 M -7 -3 L -9 3 L -5 3 Z M 7 -3 L 5 3 L 9 3 Z" fill="none" stroke="#34d399" stroke-width="1.5"/>
+    <!-- Labels -->
+    <text x="0" y="39" class="font-mono" font-size="10.5" font-weight="700" fill="#6ee7b7" text-anchor="middle">LEDGER</text>
+    <rect x="-34" y="45" width="68" height="14" rx="7" fill="#1e293b" fill-opacity="0.85" stroke="#10b981" stroke-width="0.6"/>
+    <text x="0" y="55.5" class="font-mono" font-size="8" font-weight="700" fill="#34d399" text-anchor="middle">Σ = 0 INVARIANT</text>
+  </g>
+
+  <!-- NODE 5: KAFKA EVENT STREAM (Outbox Poller & DLQ) at (1202, 140) -->
+  <g transform="translate(1202, 140)">
+    <circle cx="0" cy="0" r="26" stroke="#fbbf24" stroke-width="1.2" fill="none" opacity="0.8">
+      <animate attributeName="r" values="24;42" dur="2.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.8;0" dur="2.6s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="0" cy="0" r="25" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#glow-amber)"/>
+    <!-- Kafka Stream Dot Matrix Glyph -->
+    <circle cx="0" cy="0" r="4.5" fill="#fbbf24"/>
+    <circle cx="-8" cy="-6" r="2.5" fill="#fbbf24"/>
+    <circle cx="8" cy="-6" r="2.5" fill="#fbbf24"/>
+    <circle cx="0" cy="9" r="2.5" fill="#fbbf24"/>
+    <line x1="-6" y1="-4" x2="-2" y2="-1" stroke="#fbbf24" stroke-width="1.2"/>
+    <line x1="6" y1="-4" x2="2" y2="-1" stroke="#fbbf24" stroke-width="1.2"/>
+    <line x1="0" y1="4.5" x2="0" y2="7" stroke="#fbbf24" stroke-width="1.2"/>
+    <!-- Labels -->
+    <text x="0" y="40" class="font-mono" font-size="10.5" font-weight="700" fill="#fde68a" text-anchor="middle">KAFKA</text>
+    <rect x="-34" y="46" width="68" height="14" rx="7" fill="#1e293b" fill-opacity="0.85"/>
+    <text x="0" y="56.5" class="font-mono" font-size="8" font-weight="600" fill="#fcd34d" text-anchor="middle">OUTBOX BUS</text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- BOTTOM RIGHT HUD PANELS: REAL-TIME METRICS & RECONCILIATION MONITOR      -->
+  <!-- ========================================================================= -->
+
+  <!-- HUD PANEL 1: Real-Time Throughput Waveform (x: 642, y: 304, w: 278, h: 104) -->
+  <g transform="translate(642, 304)">
+    <rect width="278" height="104" rx="14" fill="url(#glass-card)" stroke="#334155" stroke-width="1.2"/>
+    <!-- Top Edge Highlight Line -->
+    <path d="M 14 0 L 264 0" stroke="url(#card-edge-glow)" stroke-width="1.6"/>
+    
+    <!-- Header -->
+    <circle cx="16" cy="18" r="4" fill="#38bdf8" filter="url(#glow-cyan)"/>
+    <text x="28" y="21.5" class="font-mono" font-size="10.5" font-weight="700" fill="#bae6fd" letter-spacing="1">LIVE SAGA THROUGHPUT</text>
+    <rect x="216" y="9" width="48" height="18" rx="9" fill="#0284c7" fill-opacity="0.25"/>
+    <text x="240" y="21.5" class="font-mono" font-size="9" font-weight="700" fill="#38bdf8" text-anchor="middle">ACTIVE</text>
+    
+    <!-- Oscilloscope Background & Waveform -->
+    <g transform="translate(16, 36)">
+      <rect width="246" height="34" rx="6" fill="#050914" fill-opacity="0.75"/>
+      <!-- Grid line -->
+      <line x1="0" y1="17" x2="246" y2="17" stroke="#1e293b" stroke-width="0.8" stroke-dasharray="3 3"/>
+      
+      <!-- Glowing Animated Waveform Area -->
+      <path d="M 0 17 Q 15 3, 30 17 T 60 17 T 90 28 T 120 8 T 150 17 T 180 3 T 210 22 T 246 17 L 246 34 L 0 34 Z" fill="url(#wave-area-grad)"/>
+
+      <!-- Glowing Animated Wave Path -->
+      <path d="M 0 17 Q 15 3, 30 17 T 60 17 T 90 28 T 120 8 T 150 17 T 180 3 T 210 22 T 246 17" fill="none" stroke="#38bdf8" stroke-width="2" filter="url(#glow-cyan)">
+        <animate attributeName="d" values="
+          M 0 17 Q 15 3, 30 17 T 60 17 T 90 28 T 120 8 T 150 17 T 180 3 T 210 22 T 246 17;
+          M 0 17 Q 15 26, 30 17 T 60 7 T 90 17 T 120 27 T 150 9 T 180 20 T 210 6 T 246 17;
+          M 0 17 Q 15 3, 30 17 T 60 17 T 90 28 T 120 8 T 150 17 T 180 3 T 210 22 T 246 17
+        " dur="3.5s" repeatCount="indefinite"/>
+      </path>
+    </g>
+
+    <!-- Metrics Numbers -->
+    <text x="16" y="93" class="font-mono" font-size="11" font-weight="700" fill="#f8fafc">25,480 <tspan fill="#64748b" font-weight="400" font-size="9.5">tx/sec</tspan></text>
+    <text x="146" y="93" class="font-mono" font-size="11" font-weight="700" fill="#34d399">P99 0.176 <tspan fill="#64748b" font-weight="400" font-size="9.5">µs/op</tspan></text>
+  </g>
+
+  <!-- HUD PANEL 2: Continuous Reconciliation & Ledger Invariant Guard (x: 934, y: 304, w: 290, h: 104) -->
+  <g transform="translate(934, 304)">
+    <rect width="290" height="104" rx="14" fill="url(#glass-card)" stroke="#334155" stroke-width="1.2"/>
+    <!-- Top Edge Highlight Line -->
+    <path d="M 14 0 L 276 0" stroke="url(#card-edge-glow-green)" stroke-width="1.6"/>
+
+    <!-- Header -->
+    <circle cx="16" cy="18" r="4" fill="#10b981" filter="url(#glow-emerald)"/>
+    <text x="28" y="21.5" class="font-mono" font-size="10.5" font-weight="700" fill="#a7f3d0" letter-spacing="1">LEDGER INVARIANT GUARD</text>
+    <rect x="228" y="9" width="50" height="18" rx="9" fill="#10b981" fill-opacity="0.2"/>
+    <text x="253" y="21.5" class="font-mono" font-size="9" font-weight="800" fill="#34d399" text-anchor="middle">PASSED</text>
+
+    <!-- Invariant Status Card -->
+    <g transform="translate(16, 36)">
+      <rect width="258" height="34" rx="6" fill="#050914" fill-opacity="0.75" stroke="#10b981" stroke-width="0.8" stroke-opacity="0.5"/>
+      <text x="12" y="21.5" class="font-mono" font-size="12" font-weight="700" fill="#f1f5f9">
+        Σ Debits + Σ Credits = <tspan fill="#34d399">0.00</tspan>
+      </text>
+      <!-- Shield Verified Icon -->
+      <path d="M 236 12 L 244 15 L 244 21 C 244 25, 240 28, 236 30 C 232 28, 228 25, 228 21 L 228 15 Z" fill="#10b981" fill-opacity="0.3" stroke="#34d399" stroke-width="1.2"/>
+      <path d="M 233 21 L 235 23 L 239 18" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+    </g>
+
+    <!-- Bottom Reconciler Specs -->
+    <text x="16" y="93" class="font-mono" font-size="9.5" fill="#94a3b8">
+      Cross-check: <tspan fill="#38bdf8">Payments</tspan> ↔ <tspan fill="#34d399">Ledger</tspan> ↔ <tspan fill="#fbbf24">Outbox</tspan>
+    </text>
+  </g>
+
 </svg>
