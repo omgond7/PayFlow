@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.LongSupplier;
 
 /**
  * Filter enforcing high-throughput distributed per-IP rate limiting using a Token Bucket algorithm.
@@ -101,6 +102,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final Optional<StringRedisTemplate> redisTemplateOpt;
     private final List<IpAddressMatcher> trustedProxyMatchers;
+    private final LongSupplier clock;
 
     // Bounded LRU cache to prevent heap exhaustion / memory leaks during local fallback
     private final Map<String, TokenBucket> localIpBuckets;
@@ -111,6 +113,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${payflow.ratelimit.trusted-proxies:}") String trustedProxiesConfig,
             ObjectMapper objectMapper,
             @Autowired(required = false) StringRedisTemplate redisTemplate) {
+        this(requestsPerSecond, trustedProxiesConfig, objectMapper, redisTemplate, System::currentTimeMillis);
+    }
+
+    /**
+     * Constructor with an injectable millisecond clock, so tests can advance time explicitly instead of
+     * racing the wall clock (a refill during a slow test run otherwise turns a 429 into a 200).
+     */
+    RateLimitFilter(
+            int requestsPerSecond,
+            String trustedProxiesConfig,
+            ObjectMapper objectMapper,
+            StringRedisTemplate redisTemplate,
+            LongSupplier clock) {
+        this.clock = clock;
         this.capacity = requestsPerSecond;
         this.refillRatePerMs = (double) requestsPerSecond / 1000.0;
         this.objectMapper = objectMapper;
@@ -198,7 +214,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             try {
                 StringRedisTemplate redisTemplate = redisTemplateOpt.get();
                 String redisKey = REDIS_RATE_LIMIT_PREFIX + clientIp;
-                long now = System.currentTimeMillis();
+                long now = clock.getAsLong();
 
                 List<?> res = redisTemplate.execute(
                         TOKEN_BUCKET_SCRIPT,
@@ -224,7 +240,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         // Fallback to bounded local TokenBucket
-        TokenBucket bucket = localIpBuckets.computeIfAbsent(clientIp, k -> new TokenBucket(capacity, refillRatePerMs));
+        TokenBucket bucket = localIpBuckets.computeIfAbsent(clientIp, k -> new TokenBucket(capacity, refillRatePerMs, clock));
         return bucket.tryConsume();
     }
 
@@ -295,11 +311,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         private double tokens;
         private long lastRefillTimestamp;
 
+        private final LongSupplier clock;
+
         public TokenBucket(int capacity, double refillRatePerMs) {
+            this(capacity, refillRatePerMs, System::currentTimeMillis);
+        }
+
+        TokenBucket(int capacity, double refillRatePerMs, LongSupplier clock) {
             this.capacity = capacity;
             this.refillRatePerMs = refillRatePerMs;
+            this.clock = clock;
             this.tokens = capacity;
-            this.lastRefillTimestamp = System.currentTimeMillis();
+            this.lastRefillTimestamp = clock.getAsLong();
         }
 
         public synchronized RateLimitResult tryConsume() {
@@ -313,7 +336,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         private void refill() {
-            long now = System.currentTimeMillis();
+            long now = clock.getAsLong();
             long elapsed = now - lastRefillTimestamp;
             if (elapsed > 0) {
                 tokens = Math.min(capacity, tokens + (elapsed * refillRatePerMs));

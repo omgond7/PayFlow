@@ -14,6 +14,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,10 +32,18 @@ public class RateLimitFilterTest {
     private ObjectMapper objectMapper;
     private FilterChain filterChain;
 
+    /**
+     * Manual clock shared by the filter under test. Time only moves when a test advances it, so the
+     * assertions do not depend on how fast the machine happens to run (a slow CI runner otherwise lets
+     * a token refill in the middle of a burst).
+     */
+    private AtomicLong nowMs;
+
     @BeforeEach
     void setUp() {
         objectMapper = JsonMapper.builder().findAndAddModules().build();
-        rateLimitFilter = new RateLimitFilter(100, objectMapper);
+        nowMs = new AtomicLong(1_000_000L);
+        rateLimitFilter = new RateLimitFilter(100, "", objectMapper, null, nowMs::get);
         filterChain = mock(FilterChain.class);
     }
 
@@ -84,6 +93,16 @@ public class RateLimitFilterTest {
         assertEquals("local", response101.getHeader("X-RateLimit-Fallback"));
         assertNotNull(response101.getHeader("Retry-After"));
         assertTrue(response101.getContentAsString().contains("RATE_LIMIT_EXCEEDED"));
+
+        // 100 requests/s refills one token every 10 ms, so the same client is served again after that
+        nowMs.addAndGet(10);
+        MockHttpServletRequest retry = new MockHttpServletRequest("POST", "/api/v1/payments");
+        retry.setRemoteAddr(clientIp);
+        MockHttpServletResponse retryResponse = new MockHttpServletResponse();
+
+        rateLimitFilter.doFilterInternal(retry, retryResponse, filterChain);
+
+        assertEquals(200, retryResponse.getStatus(), "A token must have refilled after 10 ms");
     }
 
     @Test
@@ -135,9 +154,9 @@ public class RateLimitFilterTest {
 
     @Test
     @DisplayName("Token bucket refills tokens over time")
-    void testTokenBucket_RefillsOverTime() throws InterruptedException {
+    void testTokenBucket_RefillsOverTime() {
         // Capacity = 5, Refill = 50 tokens/sec (1 token every 20ms)
-        RateLimitFilter.TokenBucket bucket = new RateLimitFilter.TokenBucket(5, 0.05);
+        RateLimitFilter.TokenBucket bucket = new RateLimitFilter.TokenBucket(5, 0.05, nowMs::get);
 
         // Consume all 5 tokens
         for (int i = 0; i < 5; i++) {
@@ -149,10 +168,12 @@ public class RateLimitFilterTest {
         org.junit.jupiter.api.Assertions.assertFalse(deniedResult.allowed());
         assertTrue(deniedResult.retryAfterMs() > 0);
 
-        // Wait 30ms for at least 1 token to refill
-        Thread.sleep(30);
+        // 19 ms is not enough for a whole token at 1 token per 20 ms: still denied
+        nowMs.addAndGet(19);
+        org.junit.jupiter.api.Assertions.assertFalse(bucket.tryConsume().allowed(), "Less than one token has refilled");
 
-        // Should now be allowed
+        // Two more ms completes the 20 ms window, so exactly one token is available
+        nowMs.addAndGet(2);
         RateLimitFilter.RateLimitResult refilledResult = bucket.tryConsume();
         assertTrue(refilledResult.allowed(), "Token should be available after refill window");
     }
