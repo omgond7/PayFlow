@@ -71,10 +71,18 @@ public class SecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("Requests to /actuator/health bypass authentication (200 OK)")
+    @DisplayName("Requests to /actuator/health bypass authentication (answered with a health status, never 401/403)")
     void testActuatorHealth_BypassesAuth() throws Exception {
+        // The aggregate status depends on whether Redis and Kafka are reachable, which they are on a
+        // developer machine running docker compose but not on a CI runner (503 DOWN). What this test
+        // pins down is that the endpoint is public, so assert on that and not on the infrastructure.
         mockMvc.perform(get("/actuator/health"))
-                .andExpect(status().isOk());
+                .andExpect(result -> {
+                    int status = result.getResponse().getStatus();
+                    org.junit.jupiter.api.Assertions.assertTrue(status == 200 || status == 503,
+                            "Health must be reachable without a token but was HTTP " + status);
+                })
+                .andExpect(jsonPath("$.status").exists());
     }
 
     @Test

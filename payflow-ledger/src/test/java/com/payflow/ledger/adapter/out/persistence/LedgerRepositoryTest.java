@@ -112,9 +112,9 @@ public class LedgerRepositoryTest {
         UUID accountId = UUID.randomUUID();
         UUID otherAccountId = UUID.randomUUID();
 
-        Instant t1 = Instant.now().minus(30, ChronoUnit.MINUTES);
-        Instant t2 = Instant.now().minus(20, ChronoUnit.MINUTES);
-        Instant t3 = Instant.now().minus(10, ChronoUnit.MINUTES);
+        Instant t1 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(30, ChronoUnit.MINUTES);
+        Instant t2 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(20, ChronoUnit.MINUTES);
+        Instant t3 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(10, ChronoUnit.MINUTES);
 
         // Transaction 1
         UUID txn1Id = UUID.randomUUID();
@@ -163,12 +163,15 @@ public class LedgerRepositoryTest {
     @Test
     @DisplayName("getBalanceAtTime accurately returns historical balance at or before specified timestamp")
     void testGetBalanceAtTimeHistoricalQuery() {
+        // Pinned to millisecond precision: Instant.now() has nanosecond precision on Linux but the database
+        // keeps microseconds and rounds, so an unpinned timestamp can be stored a hair after the value the
+        // "exactly at t0" query below compares against.
         UUID accountId = UUID.randomUUID();
         UUID otherAccountId = UUID.randomUUID();
 
-        Instant t0 = Instant.now().minus(60, ChronoUnit.MINUTES);
-        Instant t1 = Instant.now().minus(40, ChronoUnit.MINUTES);
-        Instant t2 = Instant.now().minus(20, ChronoUnit.MINUTES);
+        Instant t0 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(60, ChronoUnit.MINUTES);
+        Instant t1 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(40, ChronoUnit.MINUTES);
+        Instant t2 = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(20, ChronoUnit.MINUTES);
 
         // Step 1: Initial deposit of 1000 at t0 -> balance = 1000
         UUID txn1Id = UUID.randomUUID();

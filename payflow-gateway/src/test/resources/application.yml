@@ -11,6 +11,11 @@ spring:
     driver-class-name: org.h2.Driver
   flyway:
     enabled: false
+  kafka:
+    admin:
+      # Do not try to create topics at startup. With no broker the admin client retries for ~40 s,
+      # which made every context start slow on CI.
+      auto-create: false
 
 payflow:
   jwt:
